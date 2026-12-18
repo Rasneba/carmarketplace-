@@ -1,0 +1,24 @@
+import { NextResponse } from "next/server";
+import { cookieName, createDemoSession, type DemoRole } from "@/lib/auth";
+
+const roles: DemoRole[] = ["customer", "dealer", "admin"];
+
+export async function POST(request: Request) {
+  let body: { role?: string };
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
+  if (!roles.includes(body.role as DemoRole)) return NextResponse.json({ error: "Invalid demo role." }, { status: 400 });
+  try {
+    const token = await createDemoSession(body.role as DemoRole);
+    const response = NextResponse.json({ ok: true, role: body.role, demo: true }, { headers: { "Cache-Control": "no-store" } });
+    response.cookies.set(cookieName, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 2 });
+    return response;
+  } catch {
+    return NextResponse.json({ error: "Demo authentication is not enabled on this server." }, { status: 403 });
+  }
+}
+
+export async function DELETE() {
+  const response = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  response.cookies.set(cookieName, "", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 0 });
+  return response;
+}
