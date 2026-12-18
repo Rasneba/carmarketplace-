@@ -12,8 +12,10 @@ export async function POST(request: Request) {
     const response = NextResponse.json({ ok: true, role: body.role, demo: true }, { headers: { "Cache-Control": "no-store" } });
     response.cookies.set(cookieName, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 2 });
     return response;
-  } catch {
-    return NextResponse.json({ error: "Demo authentication is not enabled on this server." }, { status: 403 });
+  } catch (error) {
+    const disabled = error instanceof Error && error.message.includes("disabled");
+    if (!disabled) console.error("Demo sign-in could not be completed.");
+    return NextResponse.json({ error: disabled ? "Demo authentication is not enabled on this server." : "Demo sign-in is temporarily unavailable. Check the database configuration." }, { status: disabled ? 403 : 503, headers: { "Cache-Control": "no-store" } });
   }
 }
 

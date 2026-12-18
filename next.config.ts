@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1", "localhost", "*.e2b.app"],
   agentRules: false,
   devIndicators: false,
+  experimental: { agentUpgrade: false },
+  serverExternalPackages: ["@electric-sql/pglite", "pg"],
   images: {
     formats: ["image/avif", "image/webp"],
     deviceSizes: [320, 375, 430, 768, 1024, 1440, 1920],

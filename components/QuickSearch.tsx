@@ -3,10 +3,9 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, SlidersHorizontal } from "lucide-react";
-import { brands } from "@/lib/vehicles";
 import { toQuery } from "@/lib/utils";
 
-export function QuickSearch() {
+export function QuickSearch({ brands }: { brands: string[] }) {
   const router = useRouter();
   const [brand, setBrand] = useState("");
   const [type, setType] = useState("");

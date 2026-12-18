@@ -27,6 +27,8 @@ export type Vehicle = {
     whatsapp: string;
   };
   featured?: boolean;
+  status?: string;
+  moderationStatus?: string;
   createdAt: string;
   views: number;
 };
@@ -59,7 +61,7 @@ export const vehicles: Vehicle[] = [
     engine: "4.0L V8 Biturbo",
     color: "Obsidian Black",
     seats: 5,
-    description: "An exceptional G 63 presented in Obsidian Black with a meticulously maintained service history. This demonstration listing showcases the detail, photography, and verification standards of Ethiopia Luxury Motors.",
+    description: "An exceptional G 63 presented in Obsidian Black with a meticulously maintained service history. This demonstration listing showcases the detail, photography, and verification standards of NATA CARS.",
     features: ["AMG performance exhaust", "Burmester surround sound", "Panoramic sunroof", "Heated leather seats", "360° camera", "Adaptive suspension", "LED Intelligent Light", "Keyless-Go"],
     images: ["/images/hero-g-wagon.jpg", "/images/g-wagon-interior.jpg"],
     seller: demoSeller("Bole Motors"),
@@ -134,7 +136,7 @@ export const vehicles: Vehicle[] = [
     description: "Modern luxury with effortless all-terrain capability. Presented with a quiet cabin, air suspension, and an extensive comfort specification.",
     features: ["Meridian sound", "Air suspension", "Soft-close doors", "Massaging front seats", "Panoramic roof", "Terrain Response 2", "Four-zone climate", "Configurable cabin lighting"],
     images: ["/images/vehicle-range-rover.jpg"],
-    seller: demoSeller("ELM Certified"),
+    seller: demoSeller("NATA Certified"),
     featured: true,
     createdAt: "2026-12-14",
     views: 842,
@@ -252,7 +254,7 @@ export const vehicles: Vehicle[] = [
     description: "An iconic sports car with everyday usability and superb service records. Finished in GT Silver with a carefully optioned cabin.",
     features: ["Sport Chrono", "BOSE surround sound", "Sports exhaust", "Adaptive sport seats", "PASM suspension", "Lane keep assist", "Heated steering wheel", "20/21-inch wheels"],
     images: ["/images/vehicle-porsche.jpg"],
-    seller: demoSeller("ELM Certified"),
+    seller: demoSeller("NATA Certified"),
     createdAt: "2026-12-09",
     views: 891,
   },
@@ -274,7 +276,7 @@ export const modelsByBrand: Record<string, string[]> = {
 export const dealerships = [
   { name: "Bole Motors", area: "Bole · Addis Ababa", listings: 18, rating: "4.9", initials: "BM" },
   { name: "Summit Auto Gallery", area: "Old Airport · Addis Ababa", listings: 12, rating: "4.8", initials: "SA" },
-  { name: "ELM Certified", area: "Marketplace inspected", listings: 9, rating: "5.0", initials: "EL" },
+  { name: "NATA Certified", area: "Marketplace inspected", listings: 9, rating: "5.0", initials: "EL" },
 ];
 
 export function getVehicle(id: string) {

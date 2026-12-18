@@ -1,17 +1,17 @@
 "use client";
 
-import { brands, locations, modelsByBrand, vehicles } from "@/lib/vehicles";
+import { locations, type Vehicle } from "@/lib/vehicles";
 import { SearchableSelect } from "./SearchableSelect";
 
 export type FilterValues = Record<string, string>;
-const allModels = [...new Set(vehicles.map((vehicle) => vehicle.model))].sort();
-
-export function VehicleFilters({ values, onChange, idPrefix = "filter" }: { values: FilterValues; onChange: (key: string, value: string) => void; idPrefix?: string }) {
-  const models = values.brand ? modelsByBrand[values.brand] || [] : allModels;
+export function VehicleFilters({ values, onChange, idPrefix = "filter", catalog }: { values: FilterValues; onChange: (key: string, value: string) => void; idPrefix?: string; catalog: Vehicle[] }) {
+  const availableBrands = [...new Set(catalog.map((vehicle) => vehicle.brand))].sort();
+  const availableModels = [...new Set(catalog.filter((vehicle) => !values.brand || vehicle.brand === values.brand).map((vehicle) => vehicle.model))].sort();
+  const models = availableModels;
   return (
     <div className="vehicle-filters" data-prefix={idPrefix}>
       <div className="form-grid filter-grid">
-        <SearchableSelect label="Brand" value={values.brand || ""} options={brands} onChange={(value) => { onChange("brand", value); onChange("model", ""); }} placeholder="All brands" />
+        <SearchableSelect label="Brand" value={values.brand || ""} options={availableBrands} onChange={(value) => { onChange("brand", value); onChange("model", ""); }} placeholder="All brands" />
         <SearchableSelect label="Model" value={values.model || ""} options={models} onChange={(value) => onChange("model", value)} placeholder={values.brand ? "All models" : "All models"} />
         <label className="field"><span>Vehicle type</span><select className="select" value={values.type || ""} onChange={(event) => onChange("type", event.target.value)}><option value="">All types</option><option>SUV</option><option>Sedan</option><option>Coupe</option><option>Electric</option><option>Pickup</option></select></label>
         <label className="field"><span>Condition</span><select className="select" value={values.condition || ""} onChange={(event) => onChange("condition", event.target.value)}><option value="">Any condition</option><option>New</option><option>Used</option><option>Certified pre-owned</option></select></label>

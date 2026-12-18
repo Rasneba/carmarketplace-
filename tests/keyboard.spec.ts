@@ -17,7 +17,7 @@ test("skip link, menu focus trap, searchable select, and sheet Escape restore fo
   const dialog = page.getByRole("dialog", { name: "Navigation menu" });
   await expect(dialog).toBeVisible();
   await expect(page.getByRole("button", { name: "Close navigation menu", exact: true }).last()).toBeFocused();
-  const firstMenuLink = dialog.getByRole("link", { name: "Ethiopia Luxury Motors home" });
+  const firstMenuLink = dialog.getByRole("link", { name: "NATA CARS home" });
   await firstMenuLink.focus();
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("link", { name: /Install mobile app/ })).toBeFocused();

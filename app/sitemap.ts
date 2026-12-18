@@ -1,8 +1,11 @@
 import type { MetadataRoute } from "next";
-import { vehicles } from "@/lib/vehicles";
+import { getPublicVehicles } from "@/lib/repository";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const vehicles = await getPublicVehicles();
   return [
     { url: base, changeFrequency: "daily", priority: 1 },
     { url: `${base}/cars`, changeFrequency: "hourly", priority: 0.9 },

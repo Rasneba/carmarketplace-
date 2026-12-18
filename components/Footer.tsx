@@ -18,7 +18,7 @@ export function Footer() {
           <div className="footer-column"><h3>Get in touch</h3><a href="mailto:hello@example.com"><Mail size={15} /> hello@example.com</a><span>Sun–Fri · 09:00–18:00 EAT</span><div className="footer-socials"><a href="https://www.instagram.com" target="_blank" rel="noreferrer" aria-label="Instagram"><span aria-hidden="true">IG</span></a><a href="https://www.linkedin.com" target="_blank" rel="noreferrer" aria-label="LinkedIn"><span aria-hidden="true">in</span></a></div></div>
         </div>
         <div className="footer-demo">{DEMO_NOTICE}</div>
-        <div className="footer-bottom"><span>© 2026 Ethiopia Luxury Motors</span><div><Link href="/offline">Offline information</Link><Link href="/admin">Admin</Link></div><Link href="#top" className="back-to-top">Back to top <ArrowUpRight size={15} /></Link></div>
+        <div className="footer-bottom"><span>© 2026 NATA CARS</span><div><Link href="/offline">Offline information</Link><Link href="/admin">Admin</Link></div><Link href="#top" className="back-to-top">Back to top <ArrowUpRight size={15} /></Link></div>
       </div>
     </footer>
   );

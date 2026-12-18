@@ -30,11 +30,11 @@ test("page and API authorization matrix for anonymous, customer, dealer, and adm
     expect(dealer.status(), `${role} dealer API status`).toBe(role === "dealer" || role === "admin" ? 200 : 403);
     if (admin.ok()) {
       expect(admin.headers()["cache-control"]).toContain("no-store");
-      expect((await admin.json()).persisted).toBe(false);
+      expect((await admin.json()).persisted).toBe(true);
     }
     if (dealer.ok()) {
       expect(dealer.headers()["cache-control"]).toContain("no-store");
-      expect((await dealer.json()).persisted).toBe(false);
+      expect((await dealer.json()).persisted).toBe(true);
     }
     await context.close();
     console.log(`✓ authorization matrix ${role || "anonymous"}`);
@@ -43,6 +43,7 @@ test("page and API authorization matrix for anonymous, customer, dealer, and adm
 
 test("moderation, dealer, inquiry, authentication, and upload validation failures", async ({ browser }) => {
   const context = await browser.newContext();
+  expect((await context.request.get(`${baseURL}/api/favorites`)).status()).toBe(401);
   expect((await context.request.post(`${baseURL}/api/auth/demo`, { data: { role: "owner" } })).status()).toBe(400);
   expect((await context.request.post(`${baseURL}/api/inquiries`, { data: { vehicleId: "mercedes-g63-2023" } })).status()).toBe(400);
   expect((await context.request.post(`${baseURL}/api/inquiries`, { data: { vehicleId: "not-a-vehicle", name: "Demo Buyer", contact: "buyer@example.com", message: "Is this vehicle available?" } })).status()).toBe(404);
@@ -55,18 +56,19 @@ test("moderation, dealer, inquiry, authentication, and upload validation failure
     { entity: "user", id: "record-1", action: "suspend", reason: "no" },
     { entity: "listing", id: "record-1", action: "delete" },
   ]) expect((await context.request.post(`${baseURL}/api/admin/moderation`, { data })).status()).toBe(400);
-  const rejected = await context.request.post(`${baseURL}/api/admin/moderation`, { data: { entity: "listing", id: "record-1", action: "reject", reason: "Documents are not clear enough." } });
+  const rejected = await context.request.post(`${baseURL}/api/admin/moderation`, { data: { entity: "listing", id: "pending-listing-1", action: "reject", reason: "Documents are not clear enough." } });
   expect(rejected.status()).toBe(200);
-  expect((await rejected.json()).persisted).toBe(false);
+  expect((await rejected.json()).persisted).toBe(true);
 
   await context.request.post(`${baseURL}/api/auth/demo`, { data: { role: "dealer" } });
   expect((await context.request.post(`${baseURL}/api/dealer/actions`, { data: { ...dealerDecision, status: "Deleted" } })).status()).toBe(400);
   expect((await context.request.post(`${baseURL}/api/dealer/actions`, { data: { ...dealerDecision, vehicleId: "not-a-vehicle" } })).status()).toBe(404);
   expect((await context.request.post(`${baseURL}/api/dealer/actions`, { data: { action: "edit", vehicleId: "mercedes-g63-2023", price: 10, mileage: -1 } })).status()).toBe(400);
-  expect((await context.request.post(`${baseURL}/api/dealer/actions`, { data: { action: "respond", inquiryId: "inquiry-1", message: "" } })).status()).toBe(400);
-  const response = await context.request.post(`${baseURL}/api/dealer/actions`, { data: { action: "respond", inquiryId: "inquiry-1", message: "Thank you for your demo inquiry." } });
+  expect((await context.request.post(`${baseURL}/api/dealer/actions`, { data: { action: "respond", inquiryId: "inquiry-1001", message: "" } })).status()).toBe(400);
+  const response = await context.request.post(`${baseURL}/api/dealer/actions`, { data: { action: "respond", inquiryId: "inquiry-1001", message: "Thank you for your saved inquiry." } });
   expect(response.status()).toBe(200);
   expect((await response.json()).delivered).toBe(false);
+  expect((await response.json()).persisted).toBe(true);
 
   const required = {
     brand: "Mercedes-Benz", model: "G 63 AMG", year: "2023", mileage: "1000", type: "SUV", condition: "Used",
@@ -77,10 +79,32 @@ test("moderation, dealer, inquiry, authentication, and upload validation failure
   expect((await context.request.post(`${baseURL}/api/listings`, { multipart: { ...required, contactAuthorized: "false" } })).status()).toBe(403);
   expect((await context.request.post(`${baseURL}/api/listings`, { multipart: { ...required, contactAuthorized: "true" } })).status()).toBe(400);
   expect((await context.request.post(`${baseURL}/api/listings`, { multipart: { ...required, contactAuthorized: "true", photos: { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not an image") } } })).status()).toBe(415);
+  expect((await context.request.post(`${baseURL}/api/listings`, { multipart: { ...required, contactAuthorized: "true", photos: { name: "cover-1.png", mimeType: "image/png", buffer: Buffer.from("not an image") } } })).status()).toBe(415);
   const logout = await context.request.delete(`${baseURL}/api/auth/demo`);
   expect(logout.ok()).toBeTruthy();
   expect(logout.headers()["cache-control"]).toContain("no-store");
   expect((await context.request.post(`${baseURL}/api/dealer/actions`, { data: dealerDecision })).status()).toBe(403);
+  await context.close();
+});
+
+test("account favorites merge, persist, remove, and clear through the API", async ({ browser }) => {
+  const context = await browser.newContext();
+  await context.request.post(`${baseURL}/api/auth/demo`, { data: { role: "customer" } });
+  const merged = await context.request.put(`${baseURL}/api/favorites`, { data: { ids: ["mercedes-g63-2023", "dealer-pending-1"] } });
+  expect(merged.status()).toBe(200);
+  expect(merged.headers()["cache-control"]).toContain("no-store");
+  expect((await merged.json()).favorites).toEqual(["mercedes-g63-2023"]);
+  const added = await context.request.post(`${baseURL}/api/favorites`, { data: { id: "toyota-land-cruiser-2022", favorite: true } });
+  expect(added.status()).toBe(200);
+  expect((await added.json()).persisted).toBe(true);
+  expect((await added.json()).favorites).toHaveLength(2);
+  expect((await (await context.request.get(`${baseURL}/api/favorites`)).json()).favorites).toHaveLength(2);
+  const removed = await context.request.post(`${baseURL}/api/favorites`, { data: { id: "mercedes-g63-2023", favorite: false } });
+  expect((await removed.json()).favorites).toEqual(["toyota-land-cruiser-2022"]);
+  expect((await context.request.post(`${baseURL}/api/favorites`, { data: { id: "dealer-pending-1", favorite: true } })).status()).toBe(404);
+  const cleared = await context.request.delete(`${baseURL}/api/favorites`);
+  expect(cleared.status()).toBe(200);
+  expect((await cleared.json()).favorites).toEqual([]);
   await context.close();
 });
 

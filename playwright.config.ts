@@ -1,5 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const externalServer = Boolean(process.env.PLAYWRIGHT_BASE_URL) || process.env.PWA_PRODUCTION === "1";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000";
+
+if (!externalServer) {
+  process.env.DATABASE_URL = "pglite://.cache/playwright-pglite";
+  process.env.DB_SCHEMA = "elm_browser";
+  process.env.AUTH_SECRET = "playwright-only-secret-not-for-deployment";
+  process.env.ENABLE_DEMO_AUTH = "true";
+  process.env.ENABLE_DEMO_LISTINGS = "true";
+}
+
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: false,
@@ -8,7 +19,7 @@ export default defineConfig({
   expect: { timeout: 8_000 },
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000",
+    baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: {
@@ -17,10 +28,10 @@ export default defineConfig({
     },
     ...devices["Desktop Chrome"],
   },
-  webServer: process.env.PWA_PRODUCTION === "1" ? undefined : {
-    command: "npm run dev",
-    url: process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000",
-    reuseExistingServer: true,
+  webServer: externalServer ? undefined : {
+    command: "node scripts/browser-db-reset.mjs && npm run db:migrate && npm run dev",
+    url: baseURL,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });

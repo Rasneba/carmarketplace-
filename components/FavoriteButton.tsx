@@ -13,6 +13,7 @@ export function FavoriteButton({ vehicleId, vehicleName, className, showLabel = 
       className={cn("favorite-button", active && "is-active", showLabel && "favorite-with-label", className)}
       aria-label={active ? `Remove ${vehicleName} from favorites` : `Save ${vehicleName} to favorites`}
       aria-pressed={active}
+      disabled={!ready}
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();

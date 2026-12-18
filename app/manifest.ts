@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Ethiopia Luxury Motors",
-    short_name: "EL Motors",
+    name: "NATA CARS",
+    short_name: "NATA",
     description: "Ethiopia's premium mobile-first automotive marketplace.",
     start_url: "/?source=pwa",
     scope: "/",

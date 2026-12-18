@@ -11,7 +11,7 @@ export function VehicleCard({ vehicle, priority = false, className }: { vehicle:
     <article className={cn("vehicle-card", className)} data-testid="vehicle-card">
       <div className="vehicle-media">
         <Link href={`/cars/${vehicle.id}`} aria-label={`View ${name}`} tabIndex={-1}>
-          <Image src={vehicle.images[0]} alt={name} fill priority={priority} sizes="(max-width: 599px) 92vw, (max-width: 1023px) 46vw, (max-width: 1439px) 31vw, 400px" className="vehicle-image" />
+          <Image src={vehicle.images[0]} alt={name} fill unoptimized={vehicle.images[0].startsWith("/api/")} priority={priority} sizes="(max-width: 599px) 92vw, (max-width: 1023px) 46vw, (max-width: 1439px) 31vw, 400px" className="vehicle-image" />
         </Link>
         <span className="vehicle-badge">{vehicle.condition === "Certified pre-owned" ? "Certified" : vehicle.condition}</span>
         <FavoriteButton vehicleId={vehicle.id} vehicleName={name} className="card-favorite" />

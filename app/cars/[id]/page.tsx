@@ -6,25 +6,27 @@ import { Footer } from "@/components/Footer";
 import { VehicleGallery } from "@/components/VehicleGallery";
 import { VehicleCard } from "@/components/VehicleCard";
 import { ContactActions } from "@/components/ContactActions";
-import { DEMO_NOTICE, formatMileage, formatPrice, getVehicle, vehicles } from "@/lib/vehicles";
+import { DEMO_NOTICE, formatMileage, formatPrice } from "@/lib/vehicles";
+import { getDemoSession } from "@/lib/auth";
+import { getPublicVehicles, getVehicleForActor } from "@/lib/repository";
 
-export function generateStaticParams() {
-  return vehicles.map((vehicle) => ({ id: vehicle.id }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const vehicle = getVehicle(id);
+  const vehicle = await getVehicleForActor(id, await getDemoSession());
   if (!vehicle) return { title: "Vehicle not found" };
-  return { title: `${vehicle.year} ${vehicle.brand} ${vehicle.model}`, description: `${vehicle.brand} ${vehicle.model} in ${vehicle.location}. ${formatPrice(vehicle.price)}, ${formatMileage(vehicle.mileage)}. Demo listing on Ethiopia Luxury Motors.`, openGraph: { images: [vehicle.images[0]] } };
+  return { title: `${vehicle.year} ${vehicle.brand} ${vehicle.model}`, description: `${vehicle.brand} ${vehicle.model} in ${vehicle.location}. ${formatPrice(vehicle.price)}, ${formatMileage(vehicle.mileage)}. Demo listing on NATA CARS.`, openGraph: { images: [vehicle.images[0]] } };
 }
 
 export default async function VehicleDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const vehicle = getVehicle(id);
+  const actor = await getDemoSession();
+  const vehicle = await getVehicleForActor(id, actor);
   if (!vehicle) notFound();
+  const publicVehicles = await getPublicVehicles();
   const name = `${vehicle.brand} ${vehicle.model}`;
-  const similar = vehicles.filter((item) => item.id !== vehicle.id && (item.type === vehicle.type || item.brand === vehicle.brand)).slice(0, 3);
+  const similar = publicVehicles.filter((item) => item.id !== vehicle.id && (item.type === vehicle.type || item.brand === vehicle.brand)).slice(0, 3);
   const specifications = [
     { label: "Year", value: String(vehicle.year), icon: CalendarDays },
     { label: "Mileage", value: formatMileage(vehicle.mileage), icon: Gauge },
@@ -35,6 +37,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
   return (
     <main className="detail-page" id="top">
       <div className="container detail-breadcrumb"><Link href="/cars"><ArrowLeft size={17} /> Back to vehicles</Link><span>Listing / {vehicle.id}</span></div>
+      {(vehicle.status !== "Active" || vehicle.moderationStatus !== "Approved") && <div className="container demo-notice" role="status">Authorized preview · this listing is {(vehicle.moderationStatus || "pending").toLowerCase()} and {(vehicle.status || "unavailable").toLowerCase()}. It is not visible in the public catalog.</div>}
       <VehicleGallery vehicle={vehicle} />
       <div className="container detail-layout">
         <div className="detail-main">
@@ -50,11 +53,11 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
           <section className="detail-section"><p className="eyebrow">EVERY DETAIL CONSIDERED</p><h2>Features & equipment</h2><ul className="feature-list">{vehicle.features.map((feature) => <li key={feature}><Check size={16} />{feature}</li>)}</ul></section>
           <section className="detail-section seller-section">
             <p className="eyebrow">MEET THE SELLER</p><h2>Seller information</h2>
-            <div className="seller-card"><div className="seller-card-header"><span className="seller-avatar">{vehicle.seller.name.split(" ").map((word) => word[0]).join("").slice(0, 2)}</span><div><h3>{vehicle.seller.name}</h3><p>{vehicle.seller.kind} · Since {vehicle.seller.memberSince}</p></div>{vehicle.seller.verified && <BadgeCheck size={23} />}</div><div className="seller-assurances"><span><ShieldCheck size={17} /> Identity reviewed</span><span><Users size={17} /> {vehicle.seller.responseTime}</span></div><p className="seller-demo-note">Illustrative seller profile. Phone and WhatsApp details are non-routable demo data, not authorized real contact information.</p><ContactActions vehicle={vehicle} className="seller-contact-desktop" /></div>
+            <div className="seller-card"><div className="seller-card-header"><span className="seller-avatar">{vehicle.seller.name.split(" ").map((word) => word[0]).join("").slice(0, 2)}</span><div><h3>{vehicle.seller.name}</h3><p>{vehicle.seller.kind} · Since {vehicle.seller.memberSince}</p></div>{vehicle.seller.verified && <BadgeCheck size={23} />}</div><div className="seller-assurances"><span><ShieldCheck size={17} /> Identity reviewed</span><span><Users size={17} /> {vehicle.seller.responseTime}</span></div><p className="seller-demo-note">Demo seller records are illustrative. Contact fields are not included in public vehicle data; always verify the seller and vehicle independently.</p><ContactActions vehicle={vehicle} className="seller-contact-desktop" /></div>
           </section>
           <section className="detail-section location-section"><p className="eyebrow">WHERE TO FIND IT</p><h2>Vehicle location</h2><div className="location-card"><div className="map-pattern" aria-hidden="true"><span /><span /><span /><i><MapPin size={26} /></i></div><div><h3>{vehicle.location}</h3><p>Exact address and viewing instructions are shared only after seller authorization.</p><a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(vehicle.location)}`} target="_blank" rel="noreferrer">View general area on OpenStreetMap</a></div></div></section>
         </div>
-        <aside className="detail-sidebar"><div className="sidebar-price-card"><span>Listed price</span><strong>{formatPrice(vehicle.price)}</strong><p>Interested in this {vehicle.model}?</p><ContactActions vehicle={vehicle} /><small>Demo contact actions · no real message is sent</small></div><div className="sidebar-trust"><ShieldCheck size={23} /><h3>Buy with confidence</h3><p>Review the vehicle history, inspect it in person, and verify ownership documents before making any payment.</p></div></aside>
+        <aside className="detail-sidebar"><div className="sidebar-price-card"><span>Listed price</span><strong>{formatPrice(vehicle.price)}</strong><p>Interested in this {vehicle.model}?</p><ContactActions vehicle={vehicle} /><small>Inquiries are saved privately · no automatic call or external message</small></div><div className="sidebar-trust"><ShieldCheck size={23} /><h3>Buy with confidence</h3><p>Review the vehicle history, inspect it in person, and verify ownership documents before making any payment.</p></div></aside>
       </div>
       <section className="similar-section"><div className="container"><div className="section-header"><div><p className="eyebrow">KEEP EXPLORING</p><h2>Similar vehicles</h2></div><Link href="/cars" className="text-link">View all</Link></div><div className="similar-grid">{similar.map((item) => <VehicleCard vehicle={item} key={item.id} />)}</div></div></section>
       <div className="container detail-demo-note">{DEMO_NOTICE}</div>

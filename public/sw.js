@@ -1,5 +1,5 @@
-/* Ethiopia Luxury Motors public-only service worker. */
-const VERSION = "elm-v1";
+/* NATA CARS public-only service worker. */
+const VERSION = "elm-v3";
 const PUBLIC_CACHE = `${VERSION}-public`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const OFFLINE_URL = "/offline";
@@ -38,8 +38,11 @@ async function networkFirst(request, url) {
   const cache = await caches.open(PUBLIC_CACHE);
   try {
     const response = await fetch(request);
-    const cacheControl = response.headers.get("cache-control") || "";
-    if (response.ok && isPublicPage(url) && !cacheControl.includes("no-store") && !response.headers.get("set-cookie")) {
+    // Next marks cookie-aware SSR as no-store. Preserve that HTTP behavior,
+    // but keep an offline copy only for cookieless public navigations. The
+    // fetch handler never reaches this function for an authenticated request.
+    const anonymous = !(request.headers.get("cookie") || "").includes("elm_demo_session");
+    if (response.ok && anonymous && isPublicPage(url) && !response.headers.get("set-cookie")) {
       await cache.put(request, response.clone());
       await trimCache(PUBLIC_CACHE, 40);
     }

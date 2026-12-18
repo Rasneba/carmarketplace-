@@ -5,6 +5,7 @@ import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { FavoritesProvider } from "@/components/FavoritesProvider";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+import { getDemoSession } from "@/lib/auth";
 
 const manrope = localFont({
   src: [{ path: "./fonts/manrope-latin-variable.woff2", weight: "200 800", style: "normal" }],
@@ -29,13 +30,13 @@ const newsreader = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
-  title: { default: "Ethiopia Luxury Motors | Exceptional cars, thoughtfully found", template: "%s | Ethiopia Luxury Motors" },
+  title: { default: "NATA CARS | Exceptional cars, thoughtfully found", template: "%s | NATA CARS" },
   description: "Discover exceptional vehicles from verified sellers across Ethiopia. Clear ETB pricing, detailed listings, and a premium mobile-first marketplace.",
-  applicationName: "Ethiopia Luxury Motors",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "EL Motors" },
+  applicationName: "NATA CARS",
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "NATA CARS" },
   formatDetection: { telephone: false },
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
-  openGraph: { title: "Ethiopia Luxury Motors", description: "Exceptional cars. Thoughtfully found.", type: "website", images: ["/images/hero-g-wagon.jpg"] },
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
+  openGraph: { title: "NATA CARS", description: "Exceptional cars. Thoughtfully found.", type: "website", images: ["/images/hero-g-wagon.jpg"] },
 };
 
 export const viewport: Viewport = {
@@ -48,11 +49,12 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const session = await getDemoSession();
   return (
     <html lang="en" className={`${manrope.variable} ${newsreader.variable}`}>
       <body>
-        <FavoritesProvider>
+        <FavoritesProvider initialUser={session ? { subject: session.subject, role: session.role } : null}>
           <a className="skip-link" href="#main-content">Skip to main content</a>
           <Header />
           <div className="site-main" id="main-content" tabIndex={-1}>{children}</div>

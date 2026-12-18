@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpDown, ChevronDown, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
-import { DEMO_NOTICE, formatPrice, vehicles, type Vehicle } from "@/lib/vehicles";
+import { DEMO_NOTICE, formatPrice, type Vehicle } from "@/lib/vehicles";
 import { cn, toQuery } from "@/lib/utils";
 import { VehicleCard, VehicleCardSkeleton } from "./VehicleCard";
 import { MobileSheet } from "./MobileSheet";
@@ -37,7 +37,7 @@ function sortedVehicles(items: Vehicle[], sort: string) {
   });
 }
 
-export function InventoryView() {
+export function InventoryView({ vehicles }: { vehicles: Vehicle[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -52,7 +52,7 @@ export function InventoryView() {
 
   useEffect(() => { setQuery(values.q || ""); setVisibleCount(6); }, [paramsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const filtered = useMemo(() => sortedVehicles(vehicles.filter((vehicle) => matchesFilters(vehicle, values)), values.sort || "featured"), [values]);
+  const filtered = useMemo(() => sortedVehicles(vehicles.filter((vehicle) => matchesFilters(vehicle, values)), values.sort || "featured"), [values, vehicles]);
   const activeFilters = filterKeys.filter((key) => Boolean(values[key]));
   const draftCount = vehicles.filter((vehicle) => matchesFilters(vehicle, draft)).length;
 
@@ -114,7 +114,7 @@ export function InventoryView() {
       </section>
       <MobileSheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Find your vehicle" eyebrow="REFINE YOUR SEARCH" className="filter-sheet" footer={<><button type="button" className="button button-ghost" onClick={() => setDraft({ q: draft.q || "", sort: draft.sort || "" })}>Clear filters</button><button type="button" className="button button-primary" onClick={() => { navigate(draft); setFilterOpen(false); }}>Show {draftCount} {draftCount === 1 ? "vehicle" : "vehicles"}</button></>}>
         <label className="field drawer-keyword"><span>Keyword</span><div className="input-with-icon"><Search size={18} /><input className="input" type="search" value={draft.q || ""} onChange={(event) => setDraft((current) => ({ ...current, q: event.target.value }))} placeholder="Brand, model, or keyword" /></div></label>
-        <VehicleFilters values={draft} onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))} idPrefix="drawer" />
+        <VehicleFilters values={draft} onChange={(key, value) => setDraft((current) => ({ ...current, [key]: value }))} idPrefix="drawer" catalog={vehicles} />
         <p className="filter-privacy-note">Your search is stored only in this page URL. No account information is included.</p>
       </MobileSheet>
     </>

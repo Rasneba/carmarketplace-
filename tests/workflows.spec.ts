@@ -35,6 +35,33 @@ test("mobile navigation, favorites persistence, and menu", async ({ browser }) =
   await context.close();
 });
 
+test("anonymous favorites merge into an account, survive reloads, and stay server-side after sign-out", async ({ browser }) => {
+  const { page, context } = await mobilePage(browser);
+  await page.goto(`${baseURL}/cars`, { waitUntil: "networkidle" });
+  const firstFavorite = page.locator(".card-favorite").first();
+  await firstFavorite.click();
+  await expect(firstFavorite).toHaveAttribute("aria-pressed", "true");
+  const auth = await context.request.post(`${baseURL}/api/auth/demo`, { data: { role: "customer" } });
+  expect(auth.ok()).toBeTruthy();
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(firstFavorite).toHaveAttribute("aria-pressed", "true");
+  await page.goto(`${baseURL}/favorites`, { waitUntil: "networkidle" });
+  await expect(page.getByTestId("vehicle-card")).toHaveCount(1);
+  await expect(page.getByText("Synced to your account", { exact: true })).toBeVisible();
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByTestId("vehicle-card")).toHaveCount(1);
+  await page.goto(`${baseURL}/account`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(baseURL + "/");
+  await page.goto(`${baseURL}/favorites`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Save something exceptional." })).toBeVisible();
+  await context.request.post(`${baseURL}/api/auth/demo`, { data: { role: "customer" } });
+  await page.goto(`${baseURL}/favorites`, { waitUntil: "networkidle" });
+  await expect(page.getByTestId("vehicle-card")).toHaveCount(1);
+  await context.request.delete(`${baseURL}/api/favorites`);
+  await context.close();
+});
+
 test("dedicated search, URL filters, clear-preserving keyword, sort, and empty results", async ({ browser }) => {
   const { page, context } = await mobilePage(browser);
   await page.goto(`${baseURL}/search`, { waitUntil: "networkidle" });
@@ -70,7 +97,7 @@ test("dedicated search, URL filters, clear-preserving keyword, sort, and empty r
   await context.close();
 });
 
-test("swipe gallery controls, favorites, demo contact links, and server-validated inquiry", async ({ browser }) => {
+test("swipe gallery controls, favorites, private contact requests, and persistent inquiry", async ({ browser }) => {
   const { page, context } = await mobilePage(browser);
   await page.goto(`${baseURL}/cars/mercedes-g63-2023`, { waitUntil: "networkidle" });
   await expect(page.locator(".gallery-count")).toContainText("1 / 2");
@@ -81,25 +108,35 @@ test("swipe gallery controls, favorites, demo contact links, and server-validate
   const galleryFavorite = page.locator(".gallery-actions .favorite-button");
   await galleryFavorite.click();
   await expect(galleryFavorite).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("link", { name: /WhatsApp demo seller/ }).first()).toHaveAttribute("href", /wa\.me\/251911000000/);
-  await expect(page.getByRole("link", { name: /Call demo seller/ }).first()).toHaveAttribute("href", /^tel:/);
-  await page.locator(".mobile-contact-bar").getByRole("button", { name: /Send inquiry/ }).click();
+  await expect(page.locator("a[href^='tel:'], a[href*='wa.me']")).toHaveCount(0);
+  expect(await page.content()).not.toContain("251911000000");
+  await expect(page.getByRole("link", { name: "NATA CARS home" }).first().locator("img")).toHaveAttribute("src", /nata-cars-mark/);
+  await page.locator(".mobile-contact-bar").getByRole("button", { name: /WhatsApp request/ }).click();
+  await expect(page.locator("#inquiry-form textarea[name='message']")).toHaveValue(/WhatsApp follow-up/);
+  expect(page.url()).toBe(`${baseURL}/cars/mercedes-g63-2023`);
   await page.getByLabel("Your name", { exact: true }).fill("Demo Buyer");
   await page.getByLabel("Phone or email", { exact: true }).fill("buyer@example.com");
   await page.getByRole("checkbox", { name: /genuine vehicle inquiry/ }).check();
   const responsePromise = page.waitForResponse((response) => response.url().endsWith("/api/inquiries") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Send demo inquiry" }).click();
+  await page.getByRole("button", { name: "Save inquiry" }).click();
   const response = await responsePromise;
   expect(response.status()).toBe(201);
   expect((await response.json()).delivered).toBe(false);
-  await expect(page.getByRole("heading", { name: "Inquiry validated" })).toBeVisible();
+  expect((await response.json()).persisted).toBe(true);
+  await expect(page.getByRole("heading", { name: "Inquiry saved" })).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
+  await context.request.post(`${baseURL}/api/auth/demo`, { data: { role: "dealer" } });
+  await page.goto(`${baseURL}/dealer`, { waitUntil: "networkidle" });
+  await page.locator(".dashboard-mobile-tabs").getByRole("button", { name: "Inquiries" }).click();
+  await expect(page.locator(".dashboard-inquiry-card").first()).toContainText("WhatsApp follow-up");
   await context.close();
 });
 
-test("eight-step seller wizard, autosave, photo recovery, cover selection, and real upload progress", async ({ browser }) => {
+test("eight-step seller wizard, autosave, photo recovery, persistent upload, and photo authorization", async ({ browser }) => {
   const { page, context } = await mobilePage(browser);
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
+  const auth = await context.request.post(`${baseURL}/api/auth/demo`, { data: { role: "dealer" } });
+  expect(auth.ok()).toBeTruthy();
   await page.goto(`${baseURL}/sell`, { waitUntil: "networkidle" });
   await page.locator(".wizard-card .searchable-trigger").nth(0).click();
   await page.getByLabel("Search Vehicle brand", { exact: true }).fill("Mercedes");
@@ -120,7 +157,7 @@ test("eight-step seller wizard, autosave, photo recovery, cover selection, and r
   await page.getByLabel(/^Description/).fill("A meticulously maintained demo vehicle with complete service records and exceptional presentation.");
   await page.getByLabel(/Features \(comma separated\)/).fill("Panoramic roof, Leather seats, 360 camera");
   await page.getByRole("button", { name: /Save & continue/ }).click();
-  await page.locator(".wizard-price-input input").fill("24500000");
+  await page.locator(".wizard-price-input input").fill("24500001");
   await page.getByRole("combobox", { name: "Vehicle location", exact: true }).selectOption("Bole, Addis Ababa");
   await page.getByRole("button", { name: /Save & continue/ }).click();
   await page.locator("input[aria-label='Choose vehicle photos from gallery']").setInputFiles([
@@ -141,25 +178,56 @@ test("eight-step seller wizard, autosave, photo recovery, cover selection, and r
   expect(recoveredCoverName).toBe(selectedCoverName);
   await expect(page.locator(".photo-card img").first()).toHaveAttribute("alt", "Vehicle upload: hero-g-wagon.jpg");
   await page.getByRole("button", { name: /Save & continue/ }).click();
-  await page.getByLabel("Seller or dealership name", { exact: true }).fill("Demo Seller");
-  await page.getByLabel("Phone number", { exact: true }).fill("+251911111111");
-  await page.getByLabel("Email address", { exact: true }).fill("seller@example.com");
+  await page.getByLabel("Seller or dealership name", { exact: true }).fill("Bole Motors");
+  await page.getByLabel("Phone number", { exact: true }).fill("+251911000000");
+  await page.getByLabel("Email address", { exact: true }).fill("dealer@example.com");
+  await page.getByRole("combobox", { name: "I am listing as", exact: true }).selectOption("Dealership");
   await page.locator(".authorization-card input").check();
   await page.getByRole("button", { name: /Save & continue/ }).click();
   await expect(page.getByRole("heading", { name: "Review your listing" })).toBeVisible();
-  await expect(page.locator(".review-price")).toHaveText("ETB 24,500,000");
+  await expect(page.locator(".review-price")).toHaveText("ETB 24,500,001");
   await page.getByRole("button", { name: "Continue to submit" }).click();
   await page.locator(".authorization-card input").check();
   const responsePromise = page.waitForResponse((response) => response.url().endsWith("/api/listings") && response.request().method() === "POST", { timeout: 60_000 });
-  await page.getByRole("button", { name: "Submit demo listing" }).click();
+  await page.getByRole("button", { name: "Submit listing" }).click();
   const response = await responsePromise;
   expect(response.status()).toBe(201);
   const result = await response.json();
   expect(result.published).toBe(false);
-  expect(result.retained).toBe(false);
+  expect(result.retained).toBe(true);
+  expect(result.persisted).toBe(true);
   expect(result.photoCount).toBe(2);
-  await expect(page.getByRole("heading", { name: "Your listing passed validation." })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Your listing is awaiting moderation." })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".submission-success")).toContainText(result.reference);
+
+  await page.goto(`${baseURL}/dealer`, { waitUntil: "networkidle" });
+  await page.locator(".dashboard-mobile-tabs").getByRole("button", { name: "Inventory" }).click();
+  const createdCard = page.locator(".dealer-inventory-card").filter({ hasText: "ETB 24,500,001" });
+  await expect(createdCard).toHaveCount(1);
+  const photoPath = await createdCard.locator("img").first().getAttribute("src");
+  expect(photoPath).toMatch(new RegExp(`^/api/listings/${result.id}/photos/`));
+  const privatePhoto = await context.request.get(baseURL + photoPath);
+  expect(privatePhoto.status()).toBe(200);
+  expect(privatePhoto.headers()["content-type"]).toContain("image/webp");
+  expect(privatePhoto.headers()["cache-control"]).toContain("no-store");
+  expect((await privatePhoto.body()).length).toBeGreaterThan(0);
+
+  const anonymous = await browser.newContext();
+  expect((await anonymous.request.get(baseURL + photoPath!)).status()).toBe(404);
+  expect((await anonymous.request.get(`${baseURL}/cars/${result.id}`)).status()).toBe(404);
+  const administrator = await browser.newContext();
+  await administrator.request.post(`${baseURL}/api/auth/demo`, { data: { role: "admin" } });
+  const approved = await administrator.request.post(`${baseURL}/api/admin/moderation`, { data: { entity: "listing", id: result.id, action: "approve" } });
+  expect(approved.status()).toBe(200);
+  expect((await anonymous.request.get(`${baseURL}/cars/${result.id}`)).status()).toBe(200);
+  expect((await anonymous.request.get(baseURL + photoPath!)).status()).toBe(200);
+  const rejected = await administrator.request.post(`${baseURL}/api/admin/moderation`, { data: { entity: "listing", id: result.id, action: "reject", reason: "Integration test cleanup." } });
+  expect(rejected.status()).toBe(200);
+  expect((await anonymous.request.get(`${baseURL}/cars/${result.id}`)).status()).toBe(404);
+  expect((await anonymous.request.get(baseURL + photoPath!)).status()).toBe(404);
+  expect((await administrator.request.get(baseURL + photoPath!)).status()).toBe(200);
+  await anonymous.close();
+  await administrator.close();
   await context.close();
 });
 
@@ -209,13 +277,13 @@ test("registration validation and role-checked dealer/admin workflows", async ({
   await firstInventory.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Price (ETB)", { exact: true }).fill("23000000");
   await page.getByLabel("Mileage (km)", { exact: true }).fill("13000");
-  await page.getByRole("button", { name: "Save demo changes" }).click();
-  await expect(page.locator(".dashboard-notice")).toContainText("edits validated");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.locator(".dashboard-notice")).toContainText("edits saved");
   await expect(firstInventory).toContainText("ETB 23,000,000");
   await page.locator(".dashboard-mobile-tabs").getByRole("button", { name: "Inquiries" }).click();
   await page.getByRole("button", { name: "Respond" }).first().click();
-  await page.getByRole("button", { name: "Validate response" }).click();
-  await expect(page.locator(".dashboard-notice")).toContainText("no message was delivered");
+  await page.getByRole("button", { name: "Save response" }).click();
+  await expect(page.locator(".dashboard-notice")).toContainText("No email, SMS, or WhatsApp message was delivered");
   await page.goto(`${baseURL}/account`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(baseURL + "/");
@@ -229,6 +297,8 @@ test("PWA manifest, private-cache rules, and offline fallback", async ({ page })
   expect(manifest.ok()).toBeTruthy();
   const data = await manifest.json();
   expect(data.display).toBe("standalone");
+  expect(data.name).toBe("NATA CARS");
+  expect(data.short_name).toBe("NATA");
   expect(data.icons.length).toBeGreaterThanOrEqual(3);
   const worker = await page.request.get(`${baseURL}/sw.js`);
   const source = await worker.text();

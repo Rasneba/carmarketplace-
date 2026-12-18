@@ -6,7 +6,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { VehicleCarousel } from "@/components/VehicleCarousel";
 import { VehicleCard } from "@/components/VehicleCard";
 import { Footer } from "@/components/Footer";
-import { brands, dealerships, formatMileage, formatPrice, vehicles } from "@/lib/vehicles";
+import { getPublicDealerships, getPublicVehicles } from "@/lib/repository";
 
 const categories = [
   { name: "SUV", note: "Space for every journey", image: "/images/vehicle-range-rover.jpg", href: "/cars?type=SUV" },
@@ -15,7 +15,12 @@ const categories = [
   { name: "Certified", note: "Inspected with confidence", image: "/images/vehicle-lexus.jpg", href: "/cars?condition=Certified+pre-owned" },
 ];
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const vehicles = await getPublicVehicles();
+  const dealerships = await getPublicDealerships();
+  const brands = [...new Set(vehicles.map((vehicle) => vehicle.brand))].sort();
   const featured = vehicles.filter((vehicle) => vehicle.featured);
   const latest = [...vehicles].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 3);
   return (
@@ -36,7 +41,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <div className="container quick-search-wrap"><QuickSearch /></div>
+      <div className="container quick-search-wrap"><QuickSearch brands={brands} /></div>
 
       <section className="section featured-section" aria-labelledby="featured-title">
         <div className="container"><SectionHeader eyebrow="HANDPICKED FOR YOU" title="Featured vehicles" href="/cars" linkLabel="Explore all" /></div>
@@ -45,7 +50,7 @@ export default function HomePage() {
 
       <section className="section brands-section" id="brands" aria-labelledby="brands-title">
         <div className="container"><SectionHeader eyebrow="NAMES YOU TRUST" title="Popular brands" href="/cars" linkLabel="All inventory" />
-          <div className="brand-grid">{brands.map((brand, index) => <Link href={`/cars?brand=${encodeURIComponent(brand)}`} className="brand-tile" key={brand}><span className="brand-monogram">{brand.split(" ").map((word) => word[0]).join("").slice(0, 2)}</span><span>{brand}</span><small>{vehicles.filter((vehicle) => vehicle.brand === brand).length || index + 2} vehicles</small></Link>)}</div>
+          <div className="brand-grid">{brands.map((brand) => <Link href={`/cars?brand=${encodeURIComponent(brand)}`} className="brand-tile" key={brand}><span className="brand-monogram">{brand.split(" ").map((word) => word[0]).join("").slice(0, 2)}</span><span>{brand}</span><small>{vehicles.filter((vehicle) => vehicle.brand === brand).length} vehicles</small></Link>)}</div>
         </div>
       </section>
 

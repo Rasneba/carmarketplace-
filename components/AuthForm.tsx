@@ -1,14 +1,13 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, Check, Eye, EyeOff, LayoutDashboard, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DemoRole } from "@/lib/auth";
 import { safeLocalPath } from "@/lib/utils";
 
 export function AuthForm({ initialMessage = "" }: { initialMessage?: string }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [mode, setMode] = useState<"signin" | "register">("signin");
   const [showPassword, setShowPassword] = useState(false);
@@ -25,8 +24,7 @@ export function AuthForm({ initialMessage = "" }: { initialMessage?: string }) {
       const requested = safeLocalPath(searchParams.get("next"));
       const fallback = role === "admin" ? "/admin" : role === "dealer" ? "/dealer" : "/account";
       const destination = requested || fallback;
-      router.push(destination);
-      router.refresh();
+      window.location.assign(destination);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Demo sign-in is unavailable.");
       setLoading(null);

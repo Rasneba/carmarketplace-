@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Check, RotateCcw, Search, ShieldCheck } from "lucide-react";
 import { toQuery } from "@/lib/utils";
+import type { Vehicle } from "@/lib/vehicles";
 import { VehicleFilters, type FilterValues } from "./VehicleFilters";
 
-export function SearchExperience() {
+export function SearchExperience({ catalog }: { catalog: Vehicle[] }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paramsKey = searchParams.toString();
@@ -39,7 +40,7 @@ export function SearchExperience() {
       <div className="container search-form-wrap">
         <form className="dedicated-search-form" onSubmit={submit}>
           <div className="dedicated-search-heading"><div><span className="eyebrow">VEHICLE PREFERENCES</span><h2>Build your search</h2></div>{activeCount > 0 && <button type="button" className="clear-search-button" onClick={clear}><RotateCcw size={16} /> Clear all <span>{activeCount}</span></button>}</div>
-          <VehicleFilters values={values} onChange={update} idPrefix="search-page" />
+          <VehicleFilters values={values} onChange={update} idPrefix="search-page" catalog={catalog} />
           <div className="search-form-actions"><p>Your preferences are saved in the URL, so you can refresh or share this search.</p><button className="button button-primary" type="submit"><Search size={19} /> Search vehicles <ArrowRight size={18} /></button></div>
         </form>
         <div className="popular-searches"><span>Popular right now</span><div><Link href="/cars?type=SUV">Luxury SUVs <ArrowRight size={14} /></Link><Link href="/cars?brand=Toyota">Toyota <ArrowRight size={14} /></Link><Link href="/cars?maxPrice=15000000">Under ETB 15M <ArrowRight size={14} /></Link><Link href="/cars?condition=Certified+pre-owned">Certified pre-owned <ArrowRight size={14} /></Link></div></div>
