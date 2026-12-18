@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 
@@ -15,16 +15,20 @@ async function audit(page: Page, label: string, reports: ViolationReport[]) {
   console.log(`${result.violations.length ? "✗" : "✓"} axe ${label}: ${result.violations.map((item) => `${item.id} (${item.nodes.length})`).join(", ") || "pass"}`);
 }
 
-async function smallTargets(page: Page) {
-  return page.evaluate(() => [...document.querySelectorAll<HTMLElement>("a,button,input,select,textarea,[role='button'],[role='tab']")].flatMap((element) => {
-    if (element.classList.contains("sr-only") || element.getAttribute("type") === "file" && element.getBoundingClientRect().width <= 1) return [];
-    const style = getComputedStyle(element);
-    if (style.display === "none" || style.visibility === "hidden" || element.hasAttribute("disabled")) return [];
-    let rect = element.getBoundingClientRect();
-    if (["checkbox", "radio"].includes(element.getAttribute("type") || "") && element.closest("label")) rect = element.closest("label")!.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0 || rect.right <= 0 || rect.left >= innerWidth || rect.width >= 43.5 && rect.height >= 43.5) return [];
-    return [{ tag: element.tagName, className: typeof element.className === "string" ? element.className : "", label: (element.getAttribute("aria-label") || element.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80), width: rect.width, height: rect.height }];
-  }));
+async function smallTargets(page: Page, rootSelector?: string) {
+  return page.evaluate((selector) => {
+    const root = selector ? document.querySelector(selector) : document;
+    if (!root) throw new Error(`Target-audit root not found: ${selector}`);
+    return [...root.querySelectorAll<HTMLElement>("a,button,input,select,textarea,[role='button'],[role='tab']")].flatMap((element) => {
+      if (element.classList.contains("sr-only") || element.getAttribute("type") === "file" && element.getBoundingClientRect().width <= 1) return [];
+      const style = getComputedStyle(element);
+      if (style.display === "none" || style.visibility === "hidden" || element.hasAttribute("disabled")) return [];
+      let rect = element.getBoundingClientRect();
+      if (["checkbox", "radio"].includes(element.getAttribute("type") || "") && element.closest("label")) rect = element.closest("label")!.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0 || rect.right <= 0 || rect.left >= innerWidth || rect.width >= 43.5 && rect.height >= 43.5) return [];
+      return [{ tag: element.tagName, className: typeof element.className === "string" ? element.className : "", label: (element.getAttribute("aria-label") || element.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80), width: rect.width, height: rect.height }];
+    });
+  }, rootSelector);
 }
 
 test("WCAG A/AA audit including private workspaces and open mobile dialogs", async ({ browser }) => {
@@ -93,5 +97,55 @@ test("visible interactive targets are at least 44 by 44 CSS pixels at every requ
   }
   await mkdir("artifacts", { recursive: true });
   await writeFile("artifacts/touch-target-report.json", JSON.stringify(failures, null, 2));
+  expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
+});
+
+test("open dialog controls meet target size and remain inside the viewport", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const failures: Array<{ viewport: string; targets: unknown }> = [];
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    const context = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : width < 1024 ? 1024 : 900 }, isMobile: width < 768, hasTouch: width < 768, reducedMotion: "reduce" });
+    const page = await context.newPage();
+
+    async function checkDialog(label: string, trigger: Locator, name: string) {
+      await trigger.click();
+      const dialog = page.getByRole("dialog", { name, exact: true });
+      await expect(dialog).toBeVisible();
+      const targets = await smallTargets(page, "[role='dialog']");
+      if (targets.length) failures.push({ viewport: `${width}px ${label}`, targets });
+      const bounds = await dialog.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, viewport: innerWidth, documentWidth: document.documentElement.scrollWidth };
+      });
+      expect(bounds.left, `${width}px ${label} extends beyond the left edge`).toBeGreaterThanOrEqual(-1);
+      expect(bounds.right, `${width}px ${label} extends beyond the right edge`).toBeLessThanOrEqual(bounds.viewport + 1);
+      expect(bounds.documentWidth, `${width}px ${label} causes page overflow`).toBe(bounds.viewport);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger, `${width}px ${label} did not restore trigger focus`).toBeFocused();
+    }
+
+    if (width < 1024) {
+      await page.goto(baseURL, { waitUntil: "networkidle" });
+      await checkDialog("navigation", page.getByRole("button", { name: "Open navigation menu" }), "Navigation menu");
+    }
+    await page.goto(`${baseURL}/cars`, { waitUntil: "networkidle" });
+    await checkDialog("filters", page.getByRole("button", { name: "Filters", exact: true }), "Find your vehicle");
+
+    await page.goto(`${baseURL}/cars/mercedes-g63-2023`, { waitUntil: "networkidle" });
+    const inquiryTrigger = width < 1024
+      ? page.locator(".mobile-contact-bar").getByRole("button", { name: /Send inquiry/ })
+      : page.locator(".detail-sidebar").getByRole("button", { name: /Send inquiry/ });
+    await checkDialog("inquiry", inquiryTrigger, "Ask the seller");
+
+    await context.request.post(`${baseURL}/api/auth/demo`, { data: { role: "admin" } });
+    await page.goto(`${baseURL}/admin`, { waitUntil: "networkidle" });
+    await page.locator(".dashboard-mobile-tabs:visible, .dashboard-sidebar:visible").getByRole("button", { name: "Listings", exact: true }).click();
+    await checkDialog("admin review", page.getByRole("button", { name: "Review listing" }).first(), "Review listing");
+    await context.close();
+    console.log(`✓ open-dialog target audit ${width}px complete`);
+  }
+  await mkdir("artifacts", { recursive: true });
+  await writeFile("artifacts/open-dialog-target-report.json", JSON.stringify(failures, null, 2));
   expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
 });

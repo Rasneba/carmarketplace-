@@ -18,6 +18,13 @@ test("production service worker serves safe public offline content and bypasses 
   await page.reload({ waitUntil: "networkidle" });
   expect(await page.evaluate(async () => Boolean(await caches.match(window.location.href)))).toBeTruthy();
 
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Page.enable");
+  const appManifest = await cdp.send("Page.getAppManifest");
+  expect(appManifest.errors, "Chromium manifest errors").toEqual([]);
+  const installability = await cdp.send("Page.getInstallabilityErrors");
+  expect(installability.installabilityErrors, "Chromium PWA installability errors").toEqual([]);
+
   await context.setOffline(true);
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: /Find a car that/ })).toBeVisible();
@@ -41,6 +48,6 @@ test("production service worker serves safe public offline content and bypasses 
   });
   expect(privateUrls, `Private URLs found in Cache Storage: ${privateUrls.join(", ")}`).toEqual([]);
   expect(errors).toEqual([]);
-  console.log(`✓ Offline homepage and fallback verified; ${cachedUrls.length} public cache entries, 0 private URLs`);
+  console.log(`✓ Offline homepage/fallback and installability verified; ${cachedUrls.length} public cache entries, 0 private URLs`);
   await context.close();
 });

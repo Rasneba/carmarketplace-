@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000";
 
@@ -44,6 +44,50 @@ test("skip link, menu focus trap, searchable select, and sheet Escape restore fo
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(filterButton).toBeFocused();
+});
+
+test("inquiry and admin sheets trap focus and survive immediate Escape interruption", async ({ browser }) => {
+  test.setTimeout(120_000);
+  for (const width of [390, 1440]) {
+    const context = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, isMobile: width < 768, hasTouch: width < 768 });
+    const page = await context.newPage();
+
+    async function checkSheet(trigger: Locator, name: string, lastButtonName: string) {
+      await trigger.click();
+      const dialog = page.getByRole("dialog", { name, exact: true });
+      await expect(dialog).toBeVisible();
+      const close = dialog.getByRole("button", { name: `Close ${name}`, exact: true });
+      const last = dialog.getByRole("button", { name: lastButtonName, exact: true });
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(last).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+
+      await trigger.click();
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await page.waitForTimeout(250);
+      await expect(trigger, `${width}px ${name} allowed delayed focus to escape after interruption`).toBeFocused();
+    }
+
+    await page.goto(`${baseURL}/cars/mercedes-g63-2023`, { waitUntil: "networkidle" });
+    const inquiryTrigger = width < 1024
+      ? page.locator(".mobile-contact-bar").getByRole("button", { name: /Send inquiry/ })
+      : page.locator(".detail-sidebar").getByRole("button", { name: /Send inquiry/ });
+    await checkSheet(inquiryTrigger, "Ask the seller", "Send demo inquiry");
+
+    await context.request.post(`${baseURL}/api/auth/demo`, { data: { role: "admin" } });
+    await page.goto(`${baseURL}/admin`, { waitUntil: "networkidle" });
+    await page.locator(".dashboard-mobile-tabs:visible, .dashboard-sidebar:visible").getByRole("button", { name: "Listings", exact: true }).click();
+    await checkSheet(page.getByRole("button", { name: "Review listing" }).first(), "Review listing", "Approve");
+    await context.close();
+    console.log(`✓ dialog focus and interruption ${width}px`);
+  }
 });
 
 test("fixed mobile navigation and contact bars never cover final page content", async ({ browser }) => {
