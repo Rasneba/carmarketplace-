@@ -1,0 +1,16 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight, Heart, LayoutDashboard, MessageSquare, ShieldCheck, UserRound } from "lucide-react";
+import { Footer } from "@/components/Footer";
+import { SavedCount, SignOutButton } from "@/components/AccountTools";
+import { PwaInstallCard } from "@/components/PwaInstallCard";
+import { getDemoSession } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "My account" };
+export const dynamic = "force-dynamic";
+
+export default async function AccountPage() {
+  const session = await getDemoSession();
+  if (!session) return <main id="top"><section className="simple-hero account-logged-out"><div className="container"><span className="account-hero-icon"><UserRound size={30} /></span><p className="eyebrow">YOUR PERSONAL GARAGE</p><h1>Every journey,<br /><em>in one place.</em></h1><p>Sign in to keep your shortlist, inquiries, and marketplace activity close at hand.</p><div className="account-login-actions"><Link href="/login" className="button button-brass">Sign in <ArrowRight size={18} /></Link><Link href="/login" className="button button-ghost">Create account</Link></div></div></section><section className="container account-benefits"><article><Heart size={23} /><h2>Your shortlist</h2><p>Return to the vehicles that caught your attention.</p></article><article><MessageSquare size={23} /><h2>Your inquiries</h2><p>Keep seller conversations organized and easy to find.</p></article><article><ShieldCheck size={23} /><h2>Your workspaces</h2><p>Access dealer and admin tools only with the right role.</p></article></section><div className="container account-pwa-wrap"><PwaInstallCard /></div><Footer /></main>;
+  return <main id="top"><section className="simple-hero"><div className="container"><p className="eyebrow">DEMO ACCOUNT · {session.role.toUpperCase()}</p><div className="simple-hero-row"><div><h1>Good to see <em>you.</em></h1><p>Your signed demo workspace is ready. Session expires after two hours.</p></div><SignOutButton /></div></div></section><section className="container account-dashboard"><div className="account-summary-grid"><Link href="/favorites" className="account-summary-card"><Heart size={23} /><span>Saved vehicles</span><SavedCount /><small>View your shortlist <ArrowRight size={15} /></small></Link><div className="account-summary-card"><MessageSquare size={23} /><span>My inquiries</span><strong>0</strong><small>No demo inquiries yet</small></div><Link href={session.role === "admin" ? "/admin" : session.role === "dealer" ? "/dealer" : "/sell"} className="account-summary-card"><LayoutDashboard size={23} /><span>{session.role === "customer" ? "Sell a vehicle" : "My workspace"}</span><strong>{session.role === "customer" ? "Go" : session.role}</strong><small>Open workspace <ArrowRight size={15} /></small></Link></div><div className="account-details-card"><div><p className="eyebrow">SESSION DETAILS</p><h2>Signed demo {session.role}</h2><p>This HTTP-only session contains a role, not a real identity or password. Favorites remain on this device.</p></div><span><ShieldCheck size={18} /> Server verified</span></div></section><div className="container account-pwa-wrap"><PwaInstallCard /></div><Footer /></main>;
+}
