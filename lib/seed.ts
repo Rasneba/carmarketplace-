@@ -79,18 +79,21 @@ async function insertInquiry(executor: QueryExecutor, inquiry: { id: string; lis
   );
 }
 
-export async function seedDatabase() {
-  return transaction(async (executor) => {
-    for (const user of users) await insertUser(executor, user);
-    for (const seller of sellers) await insertSeller(executor, seller);
-    for (const listing of listingSeeds) await insertListing(executor, listing);
-    const inquiries = [
-      { id: "inquiry-1001", listingId: "mercedes-g63-2023", buyer: "Demo Buyer A", message: "Is this vehicle available for a viewing this weekend?", status: "New", minutesAgo: 10 },
-      { id: "inquiry-1002", listingId: "mercedes-amg-gt-2021", buyer: "Demo Buyer B", message: "Could you share the service history and confirm whether the tires are new?", status: "New", minutesAgo: 60 },
-      { id: "inquiry-1003", listingId: "mercedes-g63-2023", buyer: "Demo Buyer C", message: "Is the listed price negotiable for a verified buyer?", status: "Replied", minutesAgo: 1440, response: "Thank you for your interest. The listed price is firm for this demo." },
-      { id: "inquiry-201", listingId: "toyota-land-cruiser-2022", buyer: "Demo Buyer D", message: "Is the vehicle available for inspection this weekend?", status: "New", minutesAgo: 30 },
-      { id: "inquiry-202", listingId: "bmw-m4-2024", buyer: "Demo Buyer E", message: "Thank you for the detailed response.", status: "Resolved", minutesAgo: 2880 },
-    ];
-    for (const inquiry of inquiries) await insertInquiry(executor, inquiry);
-  });
+async function seed(executor: QueryExecutor) {
+  for (const user of users) await insertUser(executor, user);
+  for (const seller of sellers) await insertSeller(executor, seller);
+  for (const listing of listingSeeds) await insertListing(executor, listing);
+  const inquiries = [
+    { id: "inquiry-1001", listingId: "mercedes-g63-2023", buyer: "Demo Buyer A", message: "Is this vehicle available for a viewing this weekend?", status: "New", minutesAgo: 10 },
+    { id: "inquiry-1002", listingId: "mercedes-amg-gt-2021", buyer: "Demo Buyer B", message: "Could you share the service history and confirm whether the tires are new?", status: "New", minutesAgo: 60 },
+    { id: "inquiry-1003", listingId: "mercedes-g63-2023", buyer: "Demo Buyer C", message: "Is the listed price negotiable for a verified buyer?", status: "Replied", minutesAgo: 1440, response: "Thank you for your interest. The listed price is firm for this demo." },
+    { id: "inquiry-201", listingId: "toyota-land-cruiser-2022", buyer: "Demo Buyer D", message: "Is the vehicle available for inspection this weekend?", status: "New", minutesAgo: 30 },
+    { id: "inquiry-202", listingId: "bmw-m4-2024", buyer: "Demo Buyer E", message: "Thank you for the detailed response.", status: "Resolved", minutesAgo: 2880 },
+  ];
+  for (const inquiry of inquiries) await insertInquiry(executor, inquiry);
+}
+
+export async function seedDatabase(executor?: QueryExecutor) {
+  if (executor) return seed(executor);
+  return transaction(seed);
 }

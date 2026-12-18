@@ -33,19 +33,19 @@ npm run dev
 | `npm run db:seed` | Re-run only the non-destructive seed. |
 | `npm run db:test` | Run isolated integration workflows against in-memory PGlite; never uses the configured external database. |
 | `npm run typecheck` | Run TypeScript checks. |
-| `npm run build` | Create the optimized production build. |
+| `npm run build` | Apply the idempotent migration/seed, then create the optimized production build. Requires `DATABASE_URL`. |
 
 PGlite is for local/integration tests only. Use PostgreSQL for shared or deployed persistence.
 
 ## Vercel / Neon deployment
 
-1. Push the active Git branch to GitHub and use the existing Vercel Git auto-deployment integration.
-2. In Vercel Project Settings → Environment Variables, configure `DATABASE_URL`, `DB_SCHEMA`, `NEXT_PUBLIC_SITE_URL`, and a long random `AUTH_SECRET` for the appropriate environments.
-3. The signed customer/dealer/admin demo is **disabled by default in production**. For an explicitly demo-only deployment, set both `ENABLE_DEMO_AUTH=true` and `ENABLE_DEMO_LISTINGS=true`. These roles are not production-strength identity; replace them with a real identity provider before handling real users or sensitive documents.
-4. Run `npm run db:migrate` once from a trusted machine/environment that can reach Neon. A Git push/Vercel build does **not** automatically migrate or seed the database.
-5. Redeploy after changing environment variables, then verify public catalog data and each authorized workspace.
+1. In Vercel Project Settings → Environment Variables, configure `DATABASE_URL`, `DB_SCHEMA`, `NEXT_PUBLIC_SITE_URL`, and a long random `AUTH_SECRET` for the appropriate environments. **`DATABASE_URL` must be exposed to the build environment as well as runtime** for both Production and any Preview deployments that should work. Redeploy after adding or changing variables.
+2. Push the active Git branch to GitHub and use the existing Vercel Git auto-deployment integration. `npm run build` now runs `npm run db:migrate` before `next build`, so each deployment creates the configured schema if needed and applies the non-destructive illustrative seed before compiling the app. A connection or migration failure fails the deployment instead of publishing a broken runtime.
+3. The migration and seed run in one transaction. PostgreSQL deployments sharing a database/schema use a transaction-scoped advisory lock so concurrent Vercel builds serialize rather than race to create the same tables. Existing IDs are not overwritten.
+4. The signed customer/dealer/admin demo is **disabled by default in production**. For an explicitly demo-only deployment, set both `ENABLE_DEMO_AUTH=true` and `ENABLE_DEMO_LISTINGS=true`. These roles are not production-strength identity; replace them with a real identity provider before handling real users or sensitive documents.
+5. Verify public catalog data and each authorized workspace after deployment. Automatic build-time migration is intended for this demo setup; a production system with controlled schema rollouts should use a separate release migration process instead.
 
-Keep credentials in `.env.local` (gitignored) or Vercel's secret environment variables, never in source or chat. Rotate the database credential after the initial setup and whenever it may have been exposed.
+Keep credentials in `.env.local` (gitignored) or Vercel's secret environment variables, never in source or chat. Rotate the database credential after the initial setup and whenever it may have been exposed. Use a dedicated demo database and back up important data before automatic migrations.
 
 ## Photo limits and storage
 

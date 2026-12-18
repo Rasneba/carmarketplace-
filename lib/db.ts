@@ -4,6 +4,7 @@ import type { PGlite, Transaction } from "@electric-sql/pglite";
 export type DbRow = Record<string, unknown>;
 export type QueryExecutor = {
   query<T extends DbRow = DbRow>(text: string, params?: unknown[]): Promise<{ rows: T[]; rowCount: number }>;
+  exec(sql: string): Promise<void>;
 };
 
 type GlobalDatabase = typeof globalThis & {
@@ -53,7 +54,7 @@ async function pglite() {
   return globalDatabase.__elmPGlite;
 }
 
-function isPGlite() {
+export function isPGlite() {
   return connectionString().startsWith("pglite");
 }
 
@@ -63,6 +64,9 @@ function wrapPGlite(database: PGlite | Transaction): QueryExecutor {
       const result = await database.query<T>(text, params);
       return { rows: result.rows, rowCount: result.rowCount ?? result.affectedRows ?? result.rows.length };
     },
+    async exec(sql: string) {
+      await database.exec(sql);
+    },
   };
 }
 
@@ -71,6 +75,9 @@ function wrapPG(client: Pool | PoolClient): QueryExecutor {
     async query<T extends DbRow = DbRow>(text: string, params: unknown[] = []) {
       const result = await client.query(text, params);
       return { rows: result.rows as T[], rowCount: result.rowCount ?? 0 };
+    },
+    async exec(sql: string) {
+      await client.query(sql);
     },
   };
 }
@@ -99,7 +106,8 @@ export async function transaction<T>(callback: (executor: QueryExecutor) => Prom
   }
 }
 
-export async function execSql(sql: string) {
+export async function execSql(sql: string, executor?: QueryExecutor) {
+  if (executor) return executor.exec(sql);
   if (isPGlite()) await (await pglite()).exec(sql);
   else await pool().query(sql);
 }
