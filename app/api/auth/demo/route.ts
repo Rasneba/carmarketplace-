@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookieName, createDemoSession, type DemoRole } from "@/lib/auth";
+import { cookieName, cookieOptions, createDemoSession, demoCookieName, type DemoRole } from "@/lib/auth";
 
 const roles: DemoRole[] = ["customer", "dealer", "admin"];
 
@@ -10,7 +10,8 @@ export async function POST(request: Request) {
   try {
     const token = await createDemoSession(body.role as DemoRole);
     const response = NextResponse.json({ ok: true, role: body.role, demo: true }, { headers: { "Cache-Control": "no-store" } });
-    response.cookies.set(cookieName, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 2 });
+    response.cookies.set(demoCookieName, token, { ...cookieOptions(60 * 60 * 2), httpOnly: true });
+    response.cookies.set(cookieName, "", cookieOptions(0));
     return response;
   } catch (error) {
     const disabled = error instanceof Error && error.message.includes("disabled");
@@ -21,6 +22,6 @@ export async function POST(request: Request) {
 
 export async function DELETE() {
   const response = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-  response.cookies.set(cookieName, "", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 0 });
+  response.cookies.set(demoCookieName, "", cookieOptions(0));
   return response;
 }

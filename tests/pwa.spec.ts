@@ -26,8 +26,10 @@ test("production service worker serves safe public offline content and bypasses 
   await expect(page.getByText(/Private account, dealer, admin, and draft information/)).toBeVisible();
   await context.setOffline(false);
 
-  const auth = await context.request.post(`${baseURL}/api/auth/demo`, { data: { role: "customer" } });
-  expect(auth.ok()).toBeTruthy();
+  const auth = await context.request.post(`${baseURL}/api/auth/register`, {
+    data: { fullName: "PWA Buyer", email: "pwa.buyer@example.com", phone: "0911556677", password: "password123", confirmPassword: "password123", accountType: "buyer" },
+  });
+  expect(auth.status()).toBe(201);
   await page.goto(`${baseURL}/account`, { waitUntil: "networkidle" });
   await expect(page.getByText(/Server verified/)).toBeVisible();
   const cachedUrls = await page.evaluate(async () => {

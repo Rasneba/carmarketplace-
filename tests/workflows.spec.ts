@@ -108,7 +108,8 @@ test("swipe gallery controls, favorites, private contact requests, and persisten
   const galleryFavorite = page.locator(".gallery-actions .favorite-button");
   await galleryFavorite.click();
   await expect(galleryFavorite).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("a[href^='tel:'], a[href*='wa.me']")).toHaveCount(0);
+  await expect(page.locator("a[href*='wa.me/251911282070']").first()).toBeVisible();
+  await expect(page.locator("a[href='tel:+251911282070']").first()).toBeVisible();
   expect(await page.content()).not.toContain("251911000000");
   await expect(page.getByRole("link", { name: "NATA CARS home" }).first().locator("img")).toHaveAttribute("src", /nata-cars-mark/);
   await page.locator(".mobile-contact-bar").getByRole("button", { name: /WhatsApp request/ }).click();
@@ -238,15 +239,19 @@ test("registration validation and role-checked dealer/admin workflows", async ({
   expect(response.status()).toBe(403);
   await page.goto(`${baseURL}/login`, { waitUntil: "networkidle" });
   await page.getByRole("tab", { name: "Create account" }).click();
-  await page.getByLabel("Full name", { exact: true }).fill("Demo User");
+  await page.getByLabel("Full name", { exact: true }).fill("Real Buyer");
   await page.getByLabel("Email address", { exact: true }).fill("user@example.com");
+  await page.getByLabel("Ethiopian mobile number", { exact: true }).fill("0911223344");
   await page.getByLabel("Password", { exact: true }).fill("password123");
   await page.getByLabel("Confirm password", { exact: true }).fill("password456");
   await page.getByRole("button", { name: "Create account", exact: true }).last().click();
   await expect(page.getByText(/Passwords do not match/)).toBeVisible();
   await page.getByLabel("Confirm password", { exact: true }).fill("password123");
   await page.getByRole("button", { name: "Create account", exact: true }).last().click();
-  await expect(page.getByText(/No password was sent or stored/)).toBeVisible();
+  await page.waitForURL(/\/account/);
+  await expect(page.getByRole("heading", { name: /Good to see/ })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(baseURL + "/");
 
   await page.goto(`${baseURL}/admin`, { waitUntil: "networkidle" });
   await page.waitForURL(/\/login\?next=\/admin/);
@@ -304,7 +309,7 @@ test("PWA manifest, private-cache rules, and offline fallback", async ({ page })
   const source = await worker.text();
   expect(source).toContain('"/api/"');
   expect(source).toContain('"/admin"');
-  expect(source).toContain("elm_demo_session");
+  expect(source).toContain("elm_session");
   const offline = await page.request.get(`${baseURL}/offline`);
   expect(offline.ok()).toBeTruthy();
   expect(await offline.text()).toContain("Private account, dealer, admin, and draft information");

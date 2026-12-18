@@ -12,3 +12,5 @@ image-search/
 .DS_Store
 next-env.d.ts
 tsconfig.tsbuildinfo
+.vercel
+.env*

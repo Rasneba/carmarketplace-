@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 
 export default async function SellPage() {
   const session = await getDemoSession();
-  const canSubmit = session?.role === "dealer" || session?.role === "admin";
+  const canSubmit = session?.role === "dealer" || session?.role === "admin" || session?.accountType === "individual_seller";
   return <main id="top"><SellWizard canSubmit={canSubmit} initialSellerName={session?.name || ""} initialEmail={session?.email || ""} /><Footer /></main>;
 }

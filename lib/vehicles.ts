@@ -1,3 +1,5 @@
+import importedVehicles from "./importedVehicles.json";
+
 export type Vehicle = {
   id: string;
   brand: string;
@@ -29,6 +31,9 @@ export type Vehicle = {
   featured?: boolean;
   status?: string;
   moderationStatus?: string;
+  lifecycleStatus?: string;
+  moderationReason?: string | null;
+  priceOnRequest?: boolean;
   createdAt: string;
   views: number;
 };
@@ -44,7 +49,7 @@ const demoSeller = (name: string, verified = true) => ({
   whatsapp: "251911000000",
 });
 
-export const vehicles: Vehicle[] = [
+const demoVehicles: Vehicle[] = [
   {
     id: "mercedes-g63-2023",
     brand: "Mercedes-Benz",
@@ -260,8 +265,11 @@ export const vehicles: Vehicle[] = [
   },
 ];
 
-export const brands = ["Mercedes-Benz", "Toyota", "BMW", "Land Rover", "Lexus", "Porsche", "Audi", "Lincoln"];
-export const locations = ["Bole, Addis Ababa", "Old Airport, Addis Ababa", "CMC, Addis Ababa", "Kazanchis, Addis Ababa", "Sar Bet, Addis Ababa", "Adama", "Hawassa", "Bahir Dar"];
+const imported = importedVehicles as Vehicle[];
+export const vehicles: Vehicle[] = [...demoVehicles, ...imported];
+
+export const brands = [...new Set([...["Mercedes-Benz", "Toyota", "BMW", "Land Rover", "Lexus", "Porsche", "Audi", "Lincoln"], ...imported.map((vehicle) => vehicle.brand)])].sort();
+export const locations = [...new Set(["Bole, Addis Ababa", "Old Airport, Addis Ababa", "CMC, Addis Ababa", "Kazanchis, Addis Ababa", "Sar Bet, Addis Ababa", "Adama", "Hawassa", "Bahir Dar", ...imported.map((vehicle) => vehicle.location)])];
 export const modelsByBrand: Record<string, string[]> = {
   "Mercedes-Benz": ["G 63 AMG", "AMG GT 63", "S 500", "GLE 450"],
   Toyota: ["Land Cruiser V8", "Land Cruiser 300", "RAV4 Hybrid", "Prado"],
@@ -272,6 +280,10 @@ export const modelsByBrand: Record<string, string[]> = {
   Audi: ["A8 L 55 TFSI", "Q7", "RS 6", "e-tron GT"],
   Lincoln: ["Navigator L Reserve", "Aviator", "Corsair"],
 };
+for (const vehicle of imported) {
+  const models = modelsByBrand[vehicle.brand] || (modelsByBrand[vehicle.brand] = []);
+  if (!models.includes(vehicle.model)) models.push(vehicle.model);
+}
 
 export const dealerships = [
   { name: "Bole Motors", area: "Bole · Addis Ababa", listings: 18, rating: "4.9", initials: "BM" },
@@ -283,7 +295,8 @@ export function getVehicle(id: string) {
   return vehicles.find((vehicle) => vehicle.id === id);
 }
 
-export function formatPrice(price: number) {
+export function formatPrice(price: number, onRequest = false) {
+  if (onRequest || price <= 0) return "Price on request";
   return `ETB ${new Intl.NumberFormat("en-US").format(price)}`;
 }
 
@@ -291,4 +304,4 @@ export function formatMileage(mileage: number) {
   return `${new Intl.NumberFormat("en-US").format(mileage)} km`;
 }
 
-export const DEMO_NOTICE = "Demo marketplace — vehicles, prices, and seller details are illustrative.";
+export const MARKETPLACE_NOTICE = "Listings are provided by sellers. Confirm vehicle condition, ownership documents, and payment terms before purchase.";

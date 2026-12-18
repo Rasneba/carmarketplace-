@@ -29,15 +29,14 @@ export default async function HomePage() {
         <div className="hero-media">
           <Image src="/images/hero-g-wagon.jpg" alt="Black luxury SUV on a highland road near Addis Ababa" fill priority fetchPriority="high" sizes="(max-width: 767px) 100vw, 58vw" className="hero-image" />
           <div className="hero-media-overlay" />
-          <div className="hero-image-top"><span>THE ART OF THE DRIVE</span><span>EST. 2026</span></div>
-          <div className="hero-image-caption"><span>01 / THE COLLECTION</span><span><MapPin size={13} /> ETHIOPIAN HIGHLANDS</span></div>
+          <div className="hero-image-caption"><span>Addis Ababa / Ethiopia</span><span><MapPin size={13} /> Curated inventory</span></div>
         </div>
         <div className="hero-copy">
-          <p className="eyebrow hero-eyebrow"><span /> EXCEPTIONAL CARS, THOUGHTFULLY FOUND</p>
-          <h1 id="hero-title">Find a car that<br /><em>moves you.</em></h1>
-          <p className="hero-tagline">Ethiopia&apos;s premium marketplace for remarkable vehicles, trusted sellers, and your next unforgettable journey.</p>
-          <div className="hero-buttons"><Link href="#quick-search" className="button button-primary"><Search size={18} /> Search cars</Link><Link href="/sell" className="button button-ghost">Sell your vehicle <ArrowUpRight size={17} /></Link></div>
-          <div className="hero-trust" aria-label="Marketplace benefits"><span><ShieldCheck size={17} /> Verified sellers</span><span><Sparkles size={16} /> Curated listings</span><span><Check size={17} /> Clear ETB prices</span></div>
+          <p className="eyebrow hero-eyebrow">Ethiopia Luxury Motors</p>
+          <h1 id="hero-title">The right car.<br /><em>Presented properly.</em></h1>
+          <p className="hero-tagline">A premium marketplace for verified sellers, considered listings, and confident vehicle buying across Ethiopia.</p>
+          <div className="hero-buttons"><Link href="#quick-search" className="button button-primary"><Search size={18} /> Search inventory</Link><Link href="/sell" className="button button-ghost">List a vehicle <ArrowUpRight size={17} /></Link></div>
+          <div className="hero-trust" aria-label="Marketplace benefits"><span><ShieldCheck size={17} /> Verified sellers</span><span><Sparkles size={16} /> Curated listings</span><span><Check size={17} /> Clear ETB pricing</span></div>
         </div>
       </section>
 

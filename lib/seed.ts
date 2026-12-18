@@ -11,11 +11,13 @@ const users = [
   { id: "user-104", email: "dealer.d@example.com", name: "Demo Dealer D", role: "dealer", status: "Active" },
 ];
 
-const sellers = [
+type SeedSeller = { id: string; userId: string | null; name: string; area: string; initials: string; rating: number; status: string; phone?: string; whatsapp?: string; email?: string };
+const sellers: SeedSeller[] = [
   { id: "seller-bole", userId: "demo-dealer", name: "Bole Motors", area: "Bole · Addis Ababa", initials: "BM", rating: 4.9, status: "Approved" },
   { id: "seller-merkato", userId: null, name: "Merkato Auto House", area: "CMC · Addis Ababa", initials: "MA", rating: 4.8, status: "Approved" },
   { id: "seller-summit", userId: null, name: "Summit Auto Gallery", area: "Old Airport · Addis Ababa", initials: "SA", rating: 4.8, status: "Approved" },
   { id: "seller-elm", userId: null, name: "NATA Certified", area: "Marketplace inspected", initials: "EL", rating: 5, status: "Approved" },
+  { id: "seller-nata", userId: null, name: "NATA CARS", area: "Addis Ababa · Ethiopia", initials: "NC", rating: 5, status: "Approved", phone: "+251911282070", whatsapp: "251911282070", email: "contact@natacars.et" },
   { id: "seller-kazanchis", userId: null, name: "Kazanchis Motors", area: "Kazanchis · Addis Ababa", initials: "KM", rating: 4.7, status: "Approved" },
   { id: "seller-sarbet", userId: null, name: "Sar Bet Auto", area: "Sar Bet · Addis Ababa", initials: "SB", rating: 4.8, status: "Approved" },
   { id: "seller-pending-1", userId: "user-102", name: "Demo Dealer B Motors", area: "Bole · Addis Ababa", initials: "DB", rating: 5, status: "Pending" },
@@ -27,6 +29,7 @@ const sellerByName: Record<string, string> = {
   "Merkato Auto House": "seller-merkato",
   "Summit Auto Gallery": "seller-summit",
   "NATA Certified": "seller-elm",
+  "NATA CARS": "seller-nata",
   "Kazanchis Motors": "seller-kazanchis",
   "Sar Bet Auto": "seller-sarbet",
 };
@@ -47,20 +50,22 @@ async function insertUser(executor: QueryExecutor, user: typeof users[number]) {
   );
 }
 
-async function insertSeller(executor: QueryExecutor, seller: typeof sellers[number]) {
+async function insertSeller(executor: QueryExecutor, seller: SeedSeller) {
+  const verification = seller.status === "Approved" ? "Verified" : seller.status === "Rejected" ? "Rejected" : "Pending";
   await executor.query(
-    `INSERT INTO ${table("sellers")} (id,user_id,name,kind,verified,response_time,member_since,phone,whatsapp,email,area,rating,initials,status)
-     VALUES ($1,$2,$3,'Dealership',$4,'Usually responds within 1 hour','2022','+251911000000','251911000000',$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
-    [seller.id, seller.userId, seller.name, seller.status === "Approved", `${seller.id}@example.com`, seller.area, seller.rating, seller.initials, seller.status],
+    `INSERT INTO ${table("sellers")} (id,user_id,name,kind,verified,response_time,member_since,phone,whatsapp,email,area,rating,initials,status,verification_status)
+     VALUES ($1,$2,$3,'Dealership',$4,'Usually responds within 1 hour','2022',$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
+    [seller.id, seller.userId, seller.name, seller.status === "Approved", seller.phone || "+251911000000", seller.whatsapp || "251911000000", seller.email || `${seller.id}@example.com`, seller.area, seller.rating, seller.initials, seller.status, verification],
   );
 }
 
 async function insertListing(executor: QueryExecutor, seed: SeedListing) {
   const { vehicle } = seed;
+  const lifecycle = seed.moderationStatus === "Rejected" ? "Rejected" : seed.status === "Active" && seed.moderationStatus === "Approved" ? "Published" : seed.status === "Sold" ? "Sold" : seed.status === "Pending" || seed.moderationStatus === "Pending" ? "Pending Review" : "Archived";
   await executor.query(
-    `INSERT INTO ${table("listings")} (id,seller_id,brand,model,year,price,mileage,location,condition,type,transmission,fuel,drivetrain,engine,color,seats,description,features,status,moderation_status,featured,views,created_at,updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,$19,$20,$21,$22,$23,$23) ON CONFLICT (id) DO NOTHING`,
-    [seed.id, seed.sellerId, vehicle.brand, vehicle.model, vehicle.year, vehicle.price, vehicle.mileage, vehicle.location, vehicle.condition, vehicle.type, vehicle.transmission, vehicle.fuel, vehicle.drivetrain, vehicle.engine, vehicle.color, vehicle.seats, vehicle.description, JSON.stringify(vehicle.features), seed.status, seed.moderationStatus, Boolean(vehicle.featured), vehicle.views, new Date(`${vehicle.createdAt}T12:00:00.000Z`)],
+    `INSERT INTO ${table("listings")} (id,seller_id,brand,model,year,price,mileage,location,condition,type,transmission,fuel,drivetrain,engine,color,seats,description,features,status,moderation_status,lifecycle_status,featured,views,created_at,updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,$19,$20,$21,$22,$23,$24,$24) ON CONFLICT (id) DO NOTHING`,
+    [seed.id, seed.sellerId, vehicle.brand, vehicle.model, vehicle.year, vehicle.price, vehicle.mileage, vehicle.location, vehicle.condition, vehicle.type, vehicle.transmission, vehicle.fuel, vehicle.drivetrain, vehicle.engine, vehicle.color, vehicle.seats, vehicle.description, JSON.stringify(vehicle.features), seed.status, seed.moderationStatus, lifecycle, Boolean(vehicle.featured), vehicle.views, new Date(`${vehicle.createdAt}T12:00:00.000Z`)],
   );
   for (const [index, sourceUrl] of vehicle.images.entries()) {
     await executor.query(

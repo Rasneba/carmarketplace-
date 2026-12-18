@@ -1,17 +1,53 @@
+import { randomUUID } from "node:crypto";
 import { SignJWT, jwtVerify, errors as joseErrors } from "jose";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { query, table, transaction } from "@/lib/db";
 import type { Actor, MarketplaceRole } from "@/lib/actor";
+import { hashIp, randomToken, sha256 } from "@/lib/passwords";
+import { requestIp } from "@/lib/rateLimit";
 
 export type DemoRole = MarketplaceRole;
-export type DemoSession = Actor & { name: string; email: string };
-const cookieName = "elm_demo_session";
+export type SessionUser = Actor & { name: string; email: string; accountType: string; phone: string | null };
+export type DemoSession = SessionUser;
+
+const cookieName = "elm_session";
+const demoCookieName = "elm_session_demo";
 const roles: DemoRole[] = ["customer", "dealer", "admin"];
 const secret = new TextEncoder().encode(process.env.AUTH_SECRET || "local-demo-secret-change-in-production");
 
-function demoAuthEnabled() {
-  return process.env.NODE_ENV !== "production" || Boolean(process.env.AUTH_SECRET && process.env.ENABLE_DEMO_AUTH === "true");
+export function demoAuthEnabled() {
+  return process.env.NODE_ENV !== "production" && process.env.ENABLE_DEMO_AUTH === "true";
+}
+
+export function cookieOptions(maxAge: number) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge,
+  };
+}
+
+export function hashSessionToken(token: string) {
+  return sha256(token);
+}
+
+export async function createSession(userId: string, request?: Request, remember = false) {
+  const token = randomToken(32);
+  const maxAge = remember ? 30 * 24 * 60 * 60 : 7 * 24 * 60 * 60;
+  const expiresAt = new Date(Date.now() + maxAge * 1000);
+  await query(
+    `INSERT INTO ${table("sessions")} (id,user_id,token_hash,expires_at,ip_hash,user_agent) VALUES ($1,$2,$3,$4,$5,$6)`,
+    [randomUUID(), userId, hashSessionToken(token), expiresAt, request ? hashIp(requestIp(request)) : null, request?.headers.get("user-agent")?.slice(0, 300) || null],
+  );
+  return { token, maxAge, expiresAt };
+}
+
+export async function revokeSessionToken(token: string) {
+  if (!token) return;
+  await query(`UPDATE ${table("sessions")} SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL`, [hashSessionToken(token)]);
 }
 
 async function ensureDemoUser(role: DemoRole) {
@@ -19,13 +55,13 @@ async function ensureDemoUser(role: DemoRole) {
   const name = `Demo ${role[0].toUpperCase()}${role.slice(1)}`;
   await transaction(async (executor) => {
     await executor.query(
-      `INSERT INTO ${table("users")} (id,email,name,role,status,is_demo) VALUES ($1,$2,$3,$4,'Active',true) ON CONFLICT (id) DO NOTHING`,
-      [id, `${role}@example.com`, name, role],
+      `INSERT INTO ${table("users")} (id,email,name,role,status,is_demo,account_type) VALUES ($1,$2,$3,$4,'Active',true,$5) ON CONFLICT (id) DO NOTHING`,
+      [id, `${role}@example.com`, name, role, role === "dealer" ? "dealer" : "buyer"],
     );
     if (role === "dealer") {
       await executor.query(
-        `INSERT INTO ${table("sellers")} (id,user_id,name,kind,verified,phone,whatsapp,email,area,initials,status)
-         VALUES ('seller-bole',$1,'Bole Motors','Dealership',true,'+251911000000','251911000000','dealer@example.com','Bole · Addis Ababa','BM','Approved') ON CONFLICT (id) DO NOTHING`,
+        `INSERT INTO ${table("sellers")} (id,user_id,name,kind,verified,phone,whatsapp,email,area,initials,status,verification_status)
+         VALUES ('seller-bole',$1,'Bole Motors','Dealership',true,'+251911000000','251911000000','dealer@example.com','Bole · Addis Ababa','BM','Approved','Verified') ON CONFLICT (id) DO NOTHING`,
         [id],
       );
     }
@@ -46,10 +82,10 @@ export async function createDemoSession(role: DemoRole) {
     .sign(secret);
 }
 
-export const getDemoSession = cache(async (): Promise<DemoSession | null> => {
+async function demoSessionFromCookie(): Promise<SessionUser | null> {
   if (!demoAuthEnabled()) return null;
   const store = await cookies();
-  const token = store.get(cookieName)?.value;
+  const token = store.get(demoCookieName)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret);
@@ -61,17 +97,42 @@ export const getDemoSession = cache(async (): Promise<DemoSession | null> => {
     );
     const user = result.rows[0];
     if (!user || user.status !== "Active" || user.role !== role) return null;
-    return { role: user.role, subject: payload.sub, name: user.name, email: user.email, demo: true };
+    return { role: user.role, subject: payload.sub, name: user.name, email: user.email, demo: true, accountType: role === "dealer" ? "dealer" : "buyer", phone: null };
   } catch (error) {
     if (error instanceof joseErrors.JOSEError) return null;
     throw error;
   }
+}
+
+export const getSession = cache(async (): Promise<SessionUser | null> => {
+  const store = await cookies();
+  const token = store.get(cookieName)?.value;
+  if (token) {
+    const result = await query<{
+      id: string; role: MarketplaceRole; status: string; name: string; email: string; account_type: string; phone: string | null; session_id: string;
+    }>(
+      `SELECT u.id,u.role,u.status,u.name,u.email,u.account_type,u.phone,s.id AS session_id
+       FROM ${table("sessions")} s JOIN ${table("users")} u ON u.id=s.user_id
+       WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
+      [hashSessionToken(token)],
+    );
+    const user = result.rows[0];
+    if (user && user.status === "Active") {
+      return { subject: user.id, role: user.role, demo: false, accountType: user.account_type, name: user.name, email: user.email, phone: user.phone };
+    }
+    if (user && user.status !== "Active") return null;
+  }
+  return demoSessionFromCookie();
 });
 
-export async function requireDemoRole(...roles: DemoRole[]) {
-  const session = await getDemoSession();
-  if (!session || !roles.includes(session.role)) return null;
+export const getDemoSession = getSession;
+
+export async function requireRole(...allowed: DemoRole[]) {
+  const session = await getSession();
+  if (!session || !allowed.includes(session.role)) return null;
   return session;
 }
 
-export { cookieName };
+export const requireDemoRole = requireRole;
+
+export { cookieName, demoCookieName };

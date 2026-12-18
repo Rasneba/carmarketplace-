@@ -17,9 +17,9 @@ export function VehicleCard({ vehicle, priority = false, className }: { vehicle:
         <FavoriteButton vehicleId={vehicle.id} vehicleName={name} className="card-favorite" />
       </div>
       <div className="vehicle-card-body">
-        <div className="vehicle-card-kicker"><span>{vehicle.year} · {vehicle.type}</span>{vehicle.seller.verified && <span className="verified-mini"><BadgeCheck size={14} /> Verified</span>}</div>
-        <Link href={`/cars/${vehicle.id}`} className="vehicle-title-link"><h3>{vehicle.brand}<br className="mobile-title-break" /> {vehicle.model}</h3></Link>
-        <p className="vehicle-price">{formatPrice(vehicle.price)}</p>
+        <div className="vehicle-card-kicker"><span>{vehicle.year}</span><span>{vehicle.type}</span>{vehicle.seller.verified && <span className="verified-mini"><BadgeCheck size={14} /> Verified</span>}</div>
+        <Link href={`/cars/${vehicle.id}`} className="vehicle-title-link"><h3>{vehicle.brand} {vehicle.model}</h3></Link>
+        <p className="vehicle-price">{formatPrice(vehicle.price, vehicle.priceOnRequest)}</p>
         <div className="vehicle-card-specs"><span><CalendarDays size={15} />{vehicle.year}</span><span><Gauge size={15} />{formatMileage(vehicle.mileage)}</span></div>
         <div className="vehicle-card-location"><MapPin size={15} /><span>{vehicle.location}</span></div>
       </div>

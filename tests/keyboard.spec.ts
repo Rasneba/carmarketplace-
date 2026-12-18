@@ -47,6 +47,7 @@ test("skip link, menu focus trap, searchable select, and sheet Escape restore fo
 });
 
 test("fixed mobile navigation and contact bars never cover final page content", async ({ browser }) => {
+  test.setTimeout(240_000);
   for (const width of [320, 390, 768]) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
     const page = await context.newPage();

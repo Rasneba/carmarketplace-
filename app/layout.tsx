@@ -11,7 +11,7 @@ const manrope = localFont({
   src: [{ path: "./fonts/manrope-latin-variable.woff2", weight: "200 800", style: "normal" }],
   variable: "--font-manrope",
   display: "swap",
-  preload: true,
+  preload: false,
   fallback: ["Arial", "sans-serif"],
   adjustFontFallback: "Arial",
 });
@@ -23,7 +23,7 @@ const newsreader = localFont({
   ],
   variable: "--font-newsreader",
   display: "swap",
-  preload: true,
+  preload: false,
   fallback: ["Georgia", "serif"],
   adjustFontFallback: "Times New Roman",
 });

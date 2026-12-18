@@ -14,8 +14,13 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("elm-") && ![PUBLIC_CACHE, ASSET_CACHE].includes(key)).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
+function hasSessionCookie(request) {
+  const cookie = request.headers.get("cookie") || "";
+  return cookie.includes("elm_session=") || cookie.includes("elm_session_demo=") || cookie.includes("elm_demo_session=");
+}
+
 function isPrivateRequest(request, url) {
-  return PRIVATE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) || (request.headers.get("cookie") || "").includes("elm_demo_session");
+  return PRIVATE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) || hasSessionCookie(request);
 }
 
 function isPublicPage(url) {
@@ -41,7 +46,7 @@ async function networkFirst(request, url) {
     // Next marks cookie-aware SSR as no-store. Preserve that HTTP behavior,
     // but keep an offline copy only for cookieless public navigations. The
     // fetch handler never reaches this function for an authenticated request.
-    const anonymous = !(request.headers.get("cookie") || "").includes("elm_demo_session");
+    const anonymous = !hasSessionCookie(request);
     if (response.ok && anonymous && isPublicPage(url) && !response.headers.get("set-cookie")) {
       await cache.put(request, response.clone());
       await trimCache(PUBLIC_CACHE, 40);

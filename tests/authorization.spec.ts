@@ -15,13 +15,13 @@ test("page and API authorization matrix for anonymous, customer, dealer, and adm
     const page = await context.newPage();
     for (const route of ["/dealer", "/admin"] as const) {
       const allowed = role === "admin" || role === "dealer" && route === "/dealer";
-      await page.goto(baseURL + route, { waitUntil: "networkidle" });
+      await page.goto(baseURL + route, { waitUntil: "domcontentloaded" });
       const url = new URL(page.url());
       if (allowed) expect(url.pathname, `${role} should access ${route}`).toBe(route);
       else {
         expect(url.pathname, `${role} should be redirected from ${route}`).toBe("/login");
         expect(url.searchParams.get("next")).toBe(route);
-        if (role) await expect(page.getByText(/demo role does not authorize this workspace/)).toBeVisible();
+        if (role) await expect(page.getByText(/does not authorize this workspace/)).toBeVisible();
       }
     }
     const admin = await context.request.post(`${baseURL}/api/admin/moderation`, { data: adminDecision });
@@ -84,6 +84,38 @@ test("moderation, dealer, inquiry, authentication, and upload validation failure
   expect(logout.ok()).toBeTruthy();
   expect(logout.headers()["cache-control"]).toContain("no-store");
   expect((await context.request.post(`${baseURL}/api/dealer/actions`, { data: dealerDecision })).status()).toBe(403);
+  await context.close();
+});
+
+test("real account registration, login, password reset, and session revocation", async ({ browser }) => {
+  const context = await browser.newContext();
+  const email = "auth.buyer@example.com";
+  const password = "password123";
+  let response = await context.request.post(`${baseURL}/api/auth/register`, {
+    data: { fullName: "Auth Buyer", email, phone: "0911334455", password, confirmPassword: password, accountType: "buyer" },
+  });
+  expect(response.status()).toBe(201);
+  expect((await response.json()).persisted).toBe(true);
+  expect((await context.request.get(`${baseURL}/api/favorites`)).status()).toBe(200);
+  expect((await context.request.post(`${baseURL}/api/auth/register`, {
+    data: { fullName: "Duplicate Buyer", email, phone: "0911334466", password, confirmPassword: password, accountType: "buyer" },
+  })).status()).toBe(409);
+  expect((await context.request.post(`${baseURL}/api/auth/login`, { data: { identifier: email, password: "wrongpass1" } })).status()).toBe(401);
+  const logout = await context.request.post(`${baseURL}/api/auth/logout`);
+  expect(logout.ok()).toBeTruthy();
+  expect((await context.request.get(`${baseURL}/api/favorites`)).status()).toBe(401);
+  response = await context.request.post(`${baseURL}/api/auth/login`, { data: { identifier: "0911334455", password } });
+  expect(response.ok()).toBeTruthy();
+  expect((await response.json()).user.accountType).toBe("buyer");
+  const forgot = await context.request.post(`${baseURL}/api/auth/forgot-password`, { data: { identifier: email } });
+  expect(forgot.ok()).toBeTruthy();
+  const resetToken = (await forgot.json()).developmentResetToken as string;
+  expect(resetToken.length).toBeGreaterThan(20);
+  expect((await context.request.post(`${baseURL}/api/auth/reset-password`, { data: { token: resetToken, password: "newpassword456", confirmPassword: "newpassword456" } })).ok()).toBeTruthy();
+  expect((await context.request.get(`${baseURL}/api/favorites`)).status()).toBe(401);
+  expect((await context.request.post(`${baseURL}/api/auth/login`, { data: { identifier: email, password } })).status()).toBe(401);
+  response = await context.request.post(`${baseURL}/api/auth/login`, { data: { identifier: email, password: "newpassword456" } });
+  expect(response.ok()).toBeTruthy();
   await context.close();
 });
 

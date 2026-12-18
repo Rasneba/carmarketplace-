@@ -8,9 +8,9 @@ import { useFavorites } from "./FavoritesProvider";
 
 const items = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/cars", label: "Explore", icon: Search },
+  { href: "/cars", label: "Inventory", icon: Search },
   { href: "/sell", label: "Sell", icon: Plus, sell: true },
-  { href: "/favorites", label: "Favorites", icon: Heart },
+  { href: "/favorites", label: "Saved", icon: Heart },
   { href: "/account", label: "Account", icon: CircleUserRound },
 ];
 
@@ -25,7 +25,7 @@ export function BottomNav() {
           <Link key={href} href={href} className={cn("bottom-nav-item", active && "active", sell && "bottom-nav-sell")} aria-current={active ? "page" : undefined}>
             <span className="bottom-nav-icon">
               <Icon size={sell ? 23 : 21} strokeWidth={active ? 2.3 : 1.8} aria-hidden="true" />
-              {label === "Favorites" && ready && favorites.length > 0 && <span className="nav-count">{favorites.length}</span>}
+              {label === "Saved" && ready && favorites.length > 0 && <span className="nav-count">{favorites.length}</span>}
             </span>
             <span>{label}</span>
           </Link>

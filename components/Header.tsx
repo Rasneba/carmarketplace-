@@ -9,11 +9,11 @@ import { useFavorites } from "./FavoritesProvider";
 import { cn } from "@/lib/utils";
 
 const menuLinks = [
-  { href: "/", label: "Home", detail: "Start your journey" },
-  { href: "/cars", label: "Explore vehicles", detail: "Browse the collection" },
-  { href: "/sell", label: "Sell your vehicle", detail: "Create a listing in minutes" },
-  { href: "/favorites", label: "Saved vehicles", detail: "Your personal shortlist" },
-  { href: "/account", label: "My account", detail: "Sign in or create an account" },
+  { href: "/", label: "Home", detail: "Editorial overview" },
+  { href: "/cars", label: "Inventory", detail: "Browse available vehicles" },
+  { href: "/sell", label: "Sell a vehicle", detail: "Create a listing" },
+  { href: "/favorites", label: "Saved", detail: "Your shortlist" },
+  { href: "/account", label: "Account", detail: "Sign in or manage access" },
 ];
 
 export function Header() {
@@ -50,15 +50,15 @@ export function Header() {
     <>
       <div className="desktop-announcement">
         <div className="container announcement-inner">
-          <span>ETHIOPIA&apos;S CURATED AUTOMOTIVE MARKETPLACE</span>
-          <span><ShieldCheck size={14} aria-hidden="true" /> Verified sellers <i /> Clear ETB pricing</span>
+          <span>Ethiopia Luxury Motors</span>
+          <span><ShieldCheck size={14} aria-hidden="true" /> Verified sellers <i /> Clear ETB pricing <i /> Addis Ababa</span>
         </div>
       </div>
       <header className="mobile-header">
         <Logo compact />
         <div className="mobile-header-actions">
           <Link href="/search" className="icon-button" aria-label="Search vehicles"><Search size={21} /></Link>
-          <Link href="/favorites" className="icon-button header-favorite" aria-label={`Favorites${ready && favorites.length ? `, ${favorites.length} saved` : ""}`}>
+          <Link href="/favorites" className="icon-button header-favorite" aria-label={`Saved vehicles${ready && favorites.length ? `, ${favorites.length} saved` : ""}`}>
             <Heart size={21} />{ready && favorites.length > 0 && <span className="header-count">{favorites.length}</span>}
           </Link>
           <button ref={menuButton} type="button" className="icon-button" aria-label="Open navigation menu" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(true)}><Menu size={23} /></button>
@@ -68,10 +68,10 @@ export function Header() {
         <div className="container desktop-header-inner">
           <Logo />
           <nav className="desktop-nav" aria-label="Desktop primary navigation">
-            <Link href="/cars" className={pathname.startsWith("/cars") ? "active" : ""}>Explore</Link>
+            <Link href="/cars" className={pathname.startsWith("/cars") || pathname.startsWith("/search") ? "active" : ""}>Inventory</Link>
             <Link href="/#brands">Brands</Link>
-            <Link href="/#dealerships">Dealerships</Link>
-            <Link href="/sell">Sell your car</Link>
+            <Link href="/#dealerships">Dealers</Link>
+            <Link href="/sell" className={pathname.startsWith("/sell") ? "active" : ""}>Sell</Link>
           </nav>
           <div className="desktop-actions">
             <Link href="/search" className="icon-button" aria-label="Search vehicles"><Search size={20} /></Link>
@@ -96,12 +96,12 @@ export function Header() {
               ))}
             </nav>
             <div className="menu-workspace">
-              <p className="eyebrow">DEMO WORKSPACES</p>
+              <p className="eyebrow">WORKSPACES</p>
               <Link href="/dealer"><LayoutDashboard size={18} /> Dealer dashboard <ArrowUpRight size={16} /></Link>
               <Link href="/admin"><ShieldCheck size={18} /> Admin dashboard <ArrowUpRight size={16} /></Link>
               <Link href="/account#install"><Download size={18} /> Install mobile app <ArrowUpRight size={16} /></Link>
             </div>
-            <div className="menu-trust"><ShieldCheck size={19} /><p><strong>Buy with confidence</strong><br />Verified sellers. Transparent details.</p></div>
+            <div className="menu-trust"><ShieldCheck size={19} /><p><strong>Buy with confidence</strong><br />Verified sellers and clear listing details.</p></div>
           </div>
         </div>
       )}

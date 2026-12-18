@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpDown, ChevronDown, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
-import { DEMO_NOTICE, formatPrice, type Vehicle } from "@/lib/vehicles";
+import { MARKETPLACE_NOTICE, formatPrice, type Vehicle } from "@/lib/vehicles";
 import { cn, toQuery } from "@/lib/utils";
 import { VehicleCard, VehicleCardSkeleton } from "./VehicleCard";
 import { MobileSheet } from "./MobileSheet";
@@ -89,7 +89,7 @@ export function InventoryView({ vehicles }: { vehicles: Vehicle[] }) {
 
   return (
     <>
-      <section className="inventory-intro"><div className="container"><p className="eyebrow">THE COLLECTION</p><div className="inventory-title-row"><div><h1>Exceptional vehicles.<br /><em>Ready for the road.</em></h1><p>Explore detailed listings from verified sellers across Ethiopia.</p></div><span className="inventory-count"><strong>{vehicles.length}</strong> curated vehicles</span></div></div></section>
+      <section className="inventory-intro"><div className="container"><p className="eyebrow">THE COLLECTION</p><div className="inventory-title-row"><div><h1>Exceptional vehicles.<br /><em>Ready for the road.</em></h1><p>Considered listings from trusted sellers across Ethiopia. Filter by make, condition, and location to find the right match.</p></div><span className="inventory-count"><strong>{vehicles.length}</strong> vehicles</span></div></div></section>
       <div className="inventory-sticky">
         <div className="container">
           <form className="inventory-search-row" onSubmit={submitSearch} role="search">
@@ -105,9 +105,9 @@ export function InventoryView({ vehicles }: { vehicles: Vehicle[] }) {
         </div>
       </div>
       <section className="container inventory-results" aria-live="polite" aria-busy={loading}>
-        <div className="results-summary"><p><strong>{filtered.length}</strong> {filtered.length === 1 ? "vehicle" : "vehicles"} found</p><span>Prices shown in Ethiopian Birr</span></div>
-        <p className="demo-notice">{DEMO_NOTICE}</p>
-        {loading ? <div className="inventory-grid">{Array.from({ length: 6 }, (_, index) => <VehicleCardSkeleton key={index} />)}</div> : filtered.length === 0 ? <div className="empty-state"><span><SearchX size={30} /></span><p className="eyebrow">NO EXACT MATCHES</p><h2>Let&apos;s widen the road.</h2><p>Try removing a filter or searching for a different brand, model, or location.</p><button className="button button-primary" onClick={() => { setQuery(""); navigate({}); }}>Reset search</button></div> : <>
+        <div className="results-summary"><p><strong>{filtered.length}</strong> {filtered.length === 1 ? "vehicle" : "vehicles"} available</p><span>Prices shown in Ethiopian Birr</span></div>
+        <p className="demo-notice">{MARKETPLACE_NOTICE}</p>
+        {loading ? <div className="inventory-grid">{Array.from({ length: 6 }, (_, index) => <VehicleCardSkeleton key={index} />)}</div> : filtered.length === 0 ? <div className="empty-state"><span><SearchX size={30} /></span><p className="eyebrow">NO EXACT MATCHES</p><h2>Refine your search.</h2><p>Try removing a filter or searching by a different brand, model, or location.</p><button className="button button-primary" onClick={() => { setQuery(""); navigate({}); }}>Clear search</button></div> : <>
           <div className="inventory-grid">{filtered.slice(0, visibleCount).map((vehicle, index) => <VehicleCard vehicle={vehicle} key={vehicle.id} priority={index === 0} />)}{loadingMore && <><VehicleCardSkeleton /><VehicleCardSkeleton /></>}</div>
           {visibleCount < filtered.length && <div className="load-more-wrap"><p>Showing {Math.min(visibleCount, filtered.length)} of {filtered.length} vehicles</p><div className="pagination-track"><span style={{ width: `${Math.min(100, visibleCount / filtered.length * 100)}%` }} /></div><button className="button button-outline" onClick={loadMore} disabled={loadingMore}>{loadingMore ? "Loading vehicles…" : "Load more vehicles"}</button></div>}
         </>}

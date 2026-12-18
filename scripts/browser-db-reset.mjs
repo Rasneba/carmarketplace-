@@ -1,8 +1,10 @@
-import { mkdir, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-const expected = "pglite://.cache/playwright-pglite";
+const databasePath = join(tmpdir(), "nata-cars-playwright-pglite");
+const expected = `pglite://${databasePath.replace(/\\/g, "/")}`;
 if (process.env.DATABASE_URL !== expected) {
   throw new Error("Refusing to reset anything except the disposable Playwright PGlite database.");
 }
-await rm(".cache/playwright-pglite", { recursive: true, force: true });
-await mkdir(".cache", { recursive: true });
+await rm(databasePath, { recursive: true, force: true });
